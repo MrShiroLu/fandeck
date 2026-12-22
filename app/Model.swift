@@ -203,13 +203,18 @@ final class AppModel: ObservableObject {
     }
 
     /// Copy images from outside the watched folders into the library, so downloads and temp files don't vanish
-    private func importIfNeeded(_ url: URL) throws -> URL {
-        if folders.contains(where: url.isInside) { return url }
+    func importIfNeeded(_ url: URL) throws -> URL {
+        folders.contains(where: url.isInside) ? url : try Self.copyImage(url, to: library)
+    }
+
+    /// Returns the existing copy when the same image was imported before under the same name
+    nonisolated static func copyImage(_ url: URL, to library: URL) throws -> URL {
         try FileManager.default.createDirectory(at: library, withIntermediateDirectories: true)
         let base = url.deletingPathExtension().lastPathComponent
         var dest = library.appendingPathComponent(url.lastPathComponent)
         var n = 2
         while FileManager.default.fileExists(atPath: dest.path) {
+            if FileManager.default.contentsEqual(atPath: url.path, andPath: dest.path) { return dest }
             dest = library.appendingPathComponent("\(base)-\(n).\(url.pathExtension)")
             n += 1
         }

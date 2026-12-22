@@ -163,8 +163,13 @@ struct RuleRow: View {
             .help("Change image")
             .popover(isPresented: $picking) {
                 WallpaperPicker { url in
-                    rule.path = url.path
                     picking = false
+                    // Import now, so the rule doesn't depend on a file that may be moved or deleted
+                    do {
+                        rule.path = try model.importIfNeeded(url).path
+                    } catch {
+                        model.status = "Error: \(error.localizedDescription)"
+                    }
                 }
                 .environmentObject(model)
             }
