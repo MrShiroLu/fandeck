@@ -29,6 +29,12 @@ struct Lab: Equatable {
                   b: 0.0259040371 * l + 0.7827717662 * m - 0.8086757660 * s)
     }
 
+    init?(hex: String) {
+        let h = hex.hasPrefix("#") ? hex.dropFirst() : hex[...]
+        guard h.count == 6, let v = UInt32(h, radix: 16) else { return nil }
+        self.init(r: Double(v >> 16) / 255, g: Double((v >> 8) & 0xFF) / 255, b: Double(v & 0xFF) / 255)
+    }
+
     /// Linear sRGB, outside 0...1 when the screen can't show the color
     private var linear: [Double] {
         let l3 = pow(l + 0.3963377774 * a + 0.2158037573 * b, 3)

@@ -50,9 +50,13 @@ struct Palette {
     var foreground: Color
     var colors: [Color]
     var hexes: [String]
+    /// Path of the image the colors come from
+    var wallpaper: String?
+    /// Picked by hand for this image, nil when Fandeck picks
+    var chosenAccent: String?
 
-    // The most vivid of color1...color6
-    var accent: Color { colors[1...6].max { $0.vividness < $1.vividness } ?? foreground }
+    var accentIndex: Int { AccentChoice.index(in: hexes, choice: chosenAccent) }
+    var accent: Color { colors[accentIndex] }
 
     /// Light palettes have a light background
     var isLight: Bool {
@@ -71,7 +75,9 @@ struct Palette {
         let hexes = (0..<16).compactMap { colors["color\($0)"]?.uppercased() }
         let list = hexes.compactMap(Color.init(hex:))
         guard list.count == 16 else { return nil }
-        return Palette(background: bg, foreground: fg, colors: list, hexes: hexes)
+        let wallpaper = json["wallpaper"] as? String
+        return Palette(background: bg, foreground: fg, colors: list, hexes: hexes,
+                       wallpaper: wallpaper, chosenAccent: wallpaper.flatMap(AccentChoice.saved(for:)))
     }
 }
 

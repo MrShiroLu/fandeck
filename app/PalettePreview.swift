@@ -31,7 +31,7 @@ extension AppModel {
     }
 }
 
-/// Background, the six colors and the text color, in the order of the palette strip
+/// Background, the six colors and the text color, in the order of the palette strip. A dot marks the accent.
 struct PalettePreviewStrip: View {
     let url: URL
     let theme: PaletteTheme
@@ -45,7 +45,13 @@ struct PalettePreviewStrip: View {
 
     var body: some View {
         HStack(spacing: 0) {
-            ForEach(Array((hexes ?? []).prefix(8).enumerated()), id: \.offset) { Rectangle().fill(Color(hex: $1) ?? .clear) }
+            let accent = hexes.map { AccentChoice.index(in: $0, choice: AccentChoice.saved(for: url.path)) }
+            ForEach(Array((hexes ?? []).prefix(8).enumerated()), id: \.offset) { i, hex in
+                Rectangle().fill(Color(hex: hex) ?? .clear)
+                    .overlay {
+                        if i == accent { Circle().fill((Lab(hex: hex)?.l ?? 0) > 0.6 ? .black : .white).frame(width: 5, height: 5) }
+                    }
+            }
         }
         .frame(height: 16)
         .opacity(hexes == nil ? 0 : 1)

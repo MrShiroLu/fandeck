@@ -261,7 +261,12 @@ struct GalleryView: View {
                     Text(model.current?.lastPathComponent ?? "—")
                         .font(.title3.weight(.semibold)).lineLimit(1).truncationMode(.middle)
                 }
-                if let palette = model.palette { PaletteStrip(palette: palette).frame(maxWidth: 420) }
+                if let palette = model.palette {
+                    VStack(alignment: .leading, spacing: 8) {
+                        PaletteStrip(palette: palette).frame(maxWidth: 420)
+                        AccentPicker(palette: palette).disabled(model.busy)
+                    }
+                }
                 HStack {
                     Button { picking = true } label: { Text("Choose Image…") }
                         .buttonStyle(.borderedProminent)
