@@ -39,6 +39,9 @@ extension AppModel {
         Task {
             do {
                 try await Task.detached {
+                    // The text cursor has the accent color
+                    try PaletteFiles.write(chosen.hexes, wallpaper: wallpaper, to: walCache)
+                    Engine.reloadTerminals()
                     Templates.write(chosen)
                     try Accent.apply(accent, highlight: color)
                 }.value

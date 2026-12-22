@@ -15,7 +15,7 @@ enum Templates {
 
     static func values(_ palette: Palette) -> [String: String] {
         let hexes = palette.hexes
-        var values = ["background": hexes[0], "foreground": hexes[7], "cursor": hexes[7], "accent": hexes[palette.accentIndex],
+        var values = ["background": hexes[0], "foreground": hexes[7], "cursor": hexes[palette.accentIndex], "accent": hexes[palette.accentIndex],
                       "wallpaper": palette.wallpaper ?? "", "mode": palette.isLight ? "light" : "dark"]
         // Between background and foreground, for selected lines and frames
         values["selection"] = mix(hexes[0], hexes[7], 0.2)
