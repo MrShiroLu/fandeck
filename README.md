@@ -30,7 +30,7 @@ The name comes from the fan decks painters use to pick paint colors.
 - Menu bar: shuffle, go back to the previous wallpaper, regenerate colors or turn the timed shuffle and the schedule on and off. Closing the window leaves Fandeck running in the menu bar.
 - Updates: Fandeck asks GitHub once a day whether there is a newer version and shows a link to it in the window and the menu bar. It never installs anything by itself, and you can turn the check off on the Setup page.
 - Setup page: connects kitty, Ghostty, btop, Neovim, VS Code and lazygit and controls open at login.
-- Your own templates: color any other app that reads a text file.
+- Templates: switches for tmux, fzf and bat, and your own templates for any other app that reads a text file.
 
 ## Screenshots
 
@@ -112,30 +112,41 @@ For VS Code, Fandeck installs a small theme extension with a dark and a light th
 
 For lazygit, Fandeck adds one `theme` line under `gui` in `config.yml` and rewrites it with each palette. An open lazygit loads it when its window gets the focus. If your config already has a theme, Fandeck leaves it alone.
 
+## tmux, fzf and bat
+
+The Templates part of the Setup page has a switch for each of these that is installed. Turning one on adds its template and makes the app load the result, and turning it off undoes both. Configs get a backup first.
+
+- tmux: a `source-file` line at the end of the tmux config. A running tmux changes right away. After you turn it off, restart tmux to get your own colors back.
+- fzf: a small `fzf` function for fish, in `~/.config/fish/conf.d/fandeck-fzf.fish`, or a line at the end of `.zshrc` or the bash config. It takes effect in new shells.
+- bat: a `fandeck` theme and a line that selects it in `~/.config/bat/config`. If bat complains about its cache after an update, run `bat cache --build`.
+
+You can edit the templates in `~/.config/fandeck/templates`. Turning off an edited one moves it to the `Off` folder there, and turning it on brings it back.
+
 ## Your own templates
 
 For other apps, put a template in `~/.config/fandeck/templates`. Open Folder on the Setup page creates the folder with an example. Fandeck fills in the placeholders with every new palette, and Apply does it right away.
 
-This one colors the status bar of tmux:
+This one writes a style sheet:
 
-```conf
-# fandeck: ~/.config/tmux/colors.conf
-set -g status-style "bg={{color4}},fg={{background}}"
+```css
+/* fandeck: ~/site/colors.css */
+:root { --background: {{background}}; --accent: rgb({{accent.rgb}}); }
 ```
 
-The first line says where the result goes. Put it in a comment of the file's own format, such as `/* fandeck: ~/site/colors.css */`. Without it, the file goes to `~/.cache/wal` under the template's name, which suits JSON and other formats without comments.
+The first line says where the result goes, in a comment of the file's own format. Without it, the file goes to `~/.cache/wal` under the template's name, which suits JSON and other formats without comments.
 
 | Placeholder | Value |
 | --- | --- |
 | `{{background}}`, `{{foreground}}`, `{{cursor}}` | The main colors, as `#RRGGBB` |
 | `{{color0}}` to `{{color15}}` | The 16 terminal colors |
 | `{{accent}}` | The accent color of the palette |
+| `{{selection}}`, `{{border}}` | Shades between background and foreground |
 | `{{color4.hex}}` | The color without `#` |
 | `{{color4.rgb}}` | The color as `r, g, b` |
 | `{{mode}}` | `dark` or `light` |
 | `{{wallpaper}}` | The path of the image |
 
-The app still has to load the file, for example with `source-file` in `tmux.conf`, and some only read it when they start. If the file already exists, Fandeck keeps a backup the first time. A template can replace any file in your home folder, so read templates from other people before you use them.
+The app still has to load the file, and some only read it when they start. Each template has a switch on the Setup page. If the file already exists, Fandeck keeps a backup the first time. A template can replace any file in your home folder, so read templates from other people before you use them.
 
 ## How it works
 
