@@ -1,0 +1,106 @@
+// Tests for the gallery filter, extra displays and the built-in palette. They never set a wallpaper or a color.
+import AppKit
+import SwiftUI
+
+extension Tests {
+    static func gallery() {
+        let urls = ["Night city.jpg", "beach 10.png", "beach 2.png", "Şehir gece.jpg"].map { URL(fileURLWithPath: "/w/\($0)") }
+        func show(_ query: String = "", favorites: Set<String> = [], only: Bool = false, sort: GallerySort = .newest) -> [URL] {
+            Gallery.visible(urls, query: query, favorites: favorites, favoritesOnly: only, sort: sort)
+        }
+        check(show() == urls && show("  ") == urls, "an empty search shows everything in folder order")
+        check(show("CITY night") == [urls[0]], "search ignores case and word order")
+        check(show("sehir") == [urls[3]], "search ignores accents")
+        check(show("beach", sort: .name) == [urls[2], urls[1]], "sorting by name puts 2 before 10")
+        check(show(favorites: ["/w/beach 2.png"], only: true) == [urls[2]], "the favorites filter shows starred images only")
+        check(show("city", favorites: ["/w/beach 2.png"], only: true).isEmpty, "search and favorites combine")
+    }
+
+    static func displays() {
+        let all = ["main", "left", "right"]
+        let pins = ["left": "/a", "away": "/z"]
+        check(Pins.clearing(pins, connected: all) == ["away": "/z"], "choosing for all displays keeps the image of a disconnected one")
+        check(Pins.holding(pins, connected: all, showing: ["main": "/m", "left": "/x", "right": "/m"]) == ["left": "/a", "away": "/z", "right": "/m"],
+              "choosing for the main display holds the others where they are")
+        check(Pins.outdated(["left": "/a", "right": "/b"], connected: all, showing: ["left": "/a", "right": "/m"]) == ["right": "/b"],
+              "only displays that show something else are set again")
+        check(Pins.outdated(["main": "/a"], connected: all, showing: ["main": "/m"]).isEmpty, "the main display never uses a pin")
+    }
+
+    /// An image made of vertical stripes of the given colors
+    static func stripes(_ hexes: [String]) -> CGImage {
+        let ctx = CGContext(data: nil, width: 240, height: 100, bitsPerComponent: 8, bytesPerRow: 0,
+                            space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)!
+        for (i, hex) in hexes.enumerated() {
+            ctx.setFillColor(NSColor(Color(hex: hex)!).cgColor)
+            ctx.fill(CGRect(x: 240 * i / hexes.count, y: 0, width: 240 / hexes.count + 1, height: 100))
+        }
+        return ctx.makeImage()!
+    }
+
+    static func lab(_ hex: String) -> Lab {
+        let v = UInt32(hex.dropFirst(), radix: 16)!
+        return Lab(r: Double(v >> 16) / 255, g: Double((v >> 8) & 0xFF) / 255, b: Double(v & 0xFF) / 255)
+    }
+
+    static func builtInPalette() {
+        check(["#FF0000", "#12AB9C", "#808080", "#FFFFFF", "#000000"].allSatisfy { lab($0).hex == $0 }, "colors survive the trip through OKLab")
+        check(abs(lab("#FFFFFF").contrast(lab("#000000")) - 21) < 0.01, "white on black has a contrast of 21")
+
+        let images: [(String, [String])] = [
+            ("colorful", ["#C0392B", "#27AE60", "#F1C40F", "#2980B9", "#8E44AD", "#16A085", "#101820", "#ECF0F1"]),
+            ("two colors", ["#0B3D91", "#FC3D21"]), ("gray", ["#222222", "#777777", "#DDDDDD"]),
+            ("black", ["#000000"]), ("white", ["#FFFFFF"]), ("dark blue", ["#020824", "#04103A"]),
+        ]
+        for (name, stripe) in images {
+            for light in [false, true] {
+                let hexes = PaletteBuilder.hexes(from: stripes(stripe), light: light)!
+                let bg = lab(hexes[0]), colors = hexes[1...6].map(lab)
+                let lowest = colors.map { $0.contrast(bg) }.min()!
+                check(hexes.count == 16 && hexes.allSatisfy { Color(hex: $0) != nil } && lowest >= 4.4 && lab(hexes[7]).contrast(bg) >= 7,
+                      "\(name), \(light ? "light" : "dark"): 16 colors, all readable (lowest contrast \(String(format: "%.1f", lowest)))")
+                check((bg.l > 0.5) == light && Set(hexes[1...6]).count == 6, "\(name), \(light ? "light" : "dark"): right background, six different colors")
+            }
+        }
+        let colorful = stripes(images[0].1)
+        let hexes = PaletteBuilder.hexes(from: colorful, light: false)!
+        check(PaletteBuilder.hexes(from: colorful, light: false)! == hexes, "the same image always gives the same palette")
+        func near(_ i: Int, _ hue: Double) -> Bool { let d = abs(lab(hexes[i]).hue - hue).truncatingRemainder(dividingBy: 360); return min(d, 360 - d) < 45 }
+        check(near(1, 29) && near(2, 142) && near(4, 264), "red, green and blue land on the terminal's red, green and blue")
+        check(PaletteBuilder.isBright(stripes(["#EEEEEE"])) && !PaletteBuilder.isBright(stripes(["#222222"])), "auto style tells bright from dark")
+
+        // Files
+        let path = "/w/it's a \"test\".jpg"
+        let files = Dictionary(uniqueKeysWithValues: try! PaletteFiles.files(hexes, wallpaper: path).map { ($0.name, $0.text) })
+        let json = try! JSONSerialization.jsonObject(with: Data(files["colors.json"]!.utf8)) as! [String: Any]
+        check(json["wallpaper"] as? String == path && (json["colors"] as? [String: String])?["color15"] == hexes[15], "colors.json has pywal's layout")
+        let shell = try! Tools.runSync("/bin/sh", ["-c", files["colors.sh"]! + "printf '%s|%s' \"$wallpaper\" \"$color4\""])
+        check(shell.output == "\(path)|\(hexes[4])", "colors.sh works with quotes in the file name")
+        check(files["ghostty.conf"]!.contains("\npalette = 15=\(hexes[15])\n") && files["colors-kitty.conf"]!.contains("\ncolor15 \(hexes[15])\n"),
+              "the terminal files list all 16 colors on their own lines")
+        check(files["wal"] == path, "the wallpaper is recorded for the up-to-date check")
+    }
+
+    static func engine() {
+        check(Accent.nearest(to: Color(hex: "#FF0010")!) == 0 && Accent.nearest(to: Color(hex: "#0080FF")!) == 4
+              && Accent.nearest(to: Color(hex: "#808080")!) == Accent.graphite, "accents match the closest system color")
+        for (version, expected) in [("1.1.3", false), ("1.2.0", true), ("1.10.0", true), ("2.0", true), ("a1b2c3d", true)] {
+            check(Engine.handlesReloadSignal(["CFBundleShortVersionString": version]) == expected, "Ghostty \(version) \(expected ? "gets" : "does not get") the reload signal")
+        }
+        check(!Engine.handlesReloadSignal(nil), "an unknown Ghostty does not get the reload signal")
+
+        let old: [String: Any] = ["Other": 1, "Spaces": ["x": [String: Any]()], "Displays": ["d": ["Desktop": ["Content": ["EncodedOptionValues": Data("fit".utf8)]]]]]
+        let data = try! PropertyListSerialization.data(fromPropertyList: old, format: .binary, options: 0)
+        let new = try! PropertyListSerialization.propertyList(
+            from: WallpaperStore.updated(data, wallpaper: URL(fileURLWithPath: "/w/a b.jpg"), now: Date()), format: nil) as! [String: Any]
+        let everywhere = new["AllSpacesAndDisplays"] as! [String: Any]
+        let content = (everywhere["Desktop"] as! [String: Any])["Content"] as! [String: Any]
+        let config = try! PropertyListSerialization.propertyList(
+            from: (content["Choices"] as! [[String: Any]])[0]["Configuration"] as! Data, format: nil) as! [String: Any]
+        check((config["url"] as? [String: String])?["relative"] == "file:///w/a%20b.jpg", "the store gets the image as a file URL")
+        check(content["EncodedOptionValues"] as? Data == Data("fit".utf8), "the fit option is kept")
+        check((new["Spaces"] as! [String: Any]).isEmpty && (new["Displays"] as! [String: Any]).isEmpty && new["Other"] as? Int == 1,
+              "separate wallpapers are cleared and everything else stays")
+        check((try? WallpaperStore.updated(Data("junk".utf8), wallpaper: URL(fileURLWithPath: "/a"), now: Date())) == nil, "a store that can't be read is not replaced")
+    }
+}
