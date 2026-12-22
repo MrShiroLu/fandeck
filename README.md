@@ -73,7 +73,7 @@ Fandeck moves itself to `/Applications`, opens again from there and turns on ope
 
 ## Terminals
 
-The Connect buttons on the Setup page add one line to the terminal's config and keep a backup of the old file next to it.
+The Connect buttons on the Setup page add one line to the terminal's config and keep a backup of the old file next to it. Disconnect removes the line again.
 
 For kitty the line goes at the top of `~/.config/kitty/kitty.conf`, so settings further down, such as `background_opacity`, still take effect:
 
@@ -109,14 +109,14 @@ After a new palette, Fandeck sends kitty a `SIGUSR1` signal and Ghostty a `SIGUS
 
 ## Uninstall
 
-Turn off open at login on the Setup page, quit Fandeck from the menu bar, then run:
+Click Disconnect next to your terminals and turn off open at login on the Setup page, quit Fandeck from the menu bar, then run:
 
 ```sh
 rm -rf /Applications/Fandeck.app ~/Library/Application\ Support/Fandeck
 defaults delete com.vyke.fandeck
 ```
 
-To undo the terminal changes, delete the two Fandeck lines from `kitty.conf` or the Ghostty config, or restore the `.fandeck-backup` file next to it. The accent color stays as it was last set. You can pick another one in System Settings › Appearance.
+If you already removed the app, delete the two Fandeck lines from `kitty.conf` or the Ghostty config by hand. The accent color stays as it was last set. You can pick another one in System Settings › Appearance.
 
 ## License
 
