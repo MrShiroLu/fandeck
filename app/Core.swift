@@ -304,17 +304,34 @@ enum ImageLoader {
                 save(image, to: file)
             }
         }
+        prefetchQueue.addOperation { prune(keeping: Set(urls.map { diskFile($0, maxPixel).lastPathComponent })) }
     }
 
-    /// Named after the path, modification date, size and pixel size, so an edited image gets a new thumbnail
-    private static func diskFile(_ url: URL, _ maxPixel: CGFloat) -> URL {
-        let values = try? url.resourceValues(forKeys: [.contentModificationDateKey, .fileSizeKey])
-        let stamp = "\(url.path)|\(values?.contentModificationDate?.timeIntervalSince1970 ?? 0)|\(values?.fileSize ?? 0)|\(Int(maxPixel))"
-        return diskDirectory.appendingPathComponent(SHA256.hash(data: Data(stamp.utf8)).map { String(format: "%02x", $0) }.joined() + ".jpg")
+    /// Deletes cached thumbnails older than 30 days, except the ones in `names`. Anything still needed is made again.
+    static func prune(keeping names: Set<String>, now: Date = Date()) {
+        let files = (try? FileManager.default.contentsOfDirectory(at: diskDirectory, includingPropertiesForKeys: [.contentModificationDateKey])) ?? []
+        for file in files where file.pathExtension == "jpg" && !names.contains(file.lastPathComponent) {
+            guard let date = (try? file.resourceValues(forKeys: [.contentModificationDateKey]))?.contentModificationDate,
+                  now.timeIntervalSince(date) > 30 * 86400 else { continue }
+            try? FileManager.default.removeItem(at: file)
+        }
     }
 
+    /// Changes when the file is edited. Uses stat because URL caches its resource values.
+    static func version(_ url: URL) -> String {
+        var s = stat()
+        guard stat(url.path, &s) == 0 else { return "0" }
+        return "\(s.st_mtimespec.tv_sec).\(s.st_mtimespec.tv_nsec)-\(s.st_size)"
+    }
+
+    /// Path, version and pixel size, so an edited image gets a new thumbnail in memory and on disk
     private static func memoryKey(_ url: URL, _ maxPixel: CGFloat) -> NSString {
-        "\(url.path)#\(Int(maxPixel))" as NSString
+        "\(url.path)|\(version(url))|\(Int(maxPixel))" as NSString
+    }
+
+    private static func diskFile(_ url: URL, _ maxPixel: CGFloat) -> URL {
+        let key = memoryKey(url, maxPixel) as String
+        return diskDirectory.appendingPathComponent(SHA256.hash(data: Data(key.utf8)).map { String(format: "%02x", $0) }.joined() + ".jpg")
     }
 
     /// Redraws into 32-bit BGRA, the format Core Animation draws directly; RGB JPEG and PNG data would be converted on every draw

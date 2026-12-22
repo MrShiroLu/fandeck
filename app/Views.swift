@@ -10,11 +10,14 @@ struct Thumbnail: View {
 
     let url: URL
     let size: CGSize
+    /// Part of the view's value, so an edited file reloads its thumbnail
+    private let version: String
     @State private var image: CGImage?
 
     init(url: URL, size: CGSize = Thumbnail.standard) {
         self.url = url
         self.size = size
+        version = ImageLoader.version(url)
         // Cells that scroll back into view show their image in the first frame instead of blinking empty
         _image = State(initialValue: ImageLoader.cached(url, maxPixel: Self.pixels(size)))
     }
@@ -30,7 +33,7 @@ struct Thumbnail: View {
                 if let image { Image(decorative: image, scale: 1).resizable().scaledToFill() }
             }
             .clipped()
-        .task(id: url) {
+        .task(id: [url.path, version]) {
             let pixels = Self.pixels(size)
             if let hit = ImageLoader.cached(url, maxPixel: pixels) {
                 image = hit
