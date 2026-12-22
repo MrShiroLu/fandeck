@@ -157,6 +157,8 @@ extension SetupModel {
             switch name {
             case ReadyTemplate.tmux.file:
                 hook(ReadyTemplate.tmuxConf, ReadyTemplate.tmuxLine, on, note: on ? "" : "Restart tmux to get your own colors back.")
+                // Written again when it is turned back on, which also loads it into an open tmux
+                if !on { try? FileManager.default.removeItem(at: walCache.appendingPathComponent(name)) }
             case ReadyTemplate.fzf.file:
                 try hookShell(on)
             case ReadyTemplate.bat.file:
