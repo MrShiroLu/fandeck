@@ -230,6 +230,12 @@ enum ImageLoader {
     static var diskDirectory = FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask)[0]
         .appendingPathComponent(Bundle.main.bundleIdentifier ?? "Fandeck").appendingPathComponent("Thumbnails")
 
+    /// Whether macOS finds an image in the file. Reads only the start of it.
+    static func isReadable(_ url: URL) -> Bool {
+        guard let source = CGImageSourceCreateWithURL(url as CFURL, nil), CGImageSourceGetCount(source) > 0 else { return false }
+        return CGImageSourceCopyPropertiesAtIndex(source, 0, nil) != nil
+    }
+
     /// Decodes `url` scaled to fit `maxPixel`, in the pixel format the screen draws without converting
     static func load(_ url: URL, maxPixel: CGFloat) -> CGImage? {
         guard let source = CGImageSourceCreateWithURL(url as CFURL, nil) else { return nil }

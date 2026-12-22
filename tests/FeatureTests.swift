@@ -286,6 +286,20 @@ extension Tests {
         }
     }
 
+    static func readable() {
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent("fandeck-readable-\(UUID().uuidString)")
+        defer { try? FileManager.default.removeItem(at: folder) }
+        try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        let good = folder.appendingPathComponent("good.png"), text = folder.appendingPathComponent("text.jpg"), empty = folder.appendingPathComponent("empty.png")
+        try? NSBitmapImageRep(bitmapDataPlanes: nil, pixelsWide: 4, pixelsHigh: 4, bitsPerSample: 8, samplesPerPixel: 4, hasAlpha: true, isPlanar: false,
+                              colorSpaceName: .deviceRGB, bytesPerRow: 0, bitsPerPixel: 0)?.representation(using: .png, properties: [:])?.write(to: good)
+        try? Data("not an image".utf8).write(to: text)
+        try? Data().write(to: empty)
+        check(ImageLoader.isReadable(good), "an image is readable")
+        check(!ImageLoader.isReadable(text), "a text file named .jpg is not an image")
+        check(!ImageLoader.isReadable(empty), "an empty file is not an image")
+    }
+
     static func readyTemplates() {
         let fm = FileManager.default
         let hexes = PaletteBuilder.hexes(from: stripes(["#C0392B", "#27AE60", "#2980B9"]), light: false)!

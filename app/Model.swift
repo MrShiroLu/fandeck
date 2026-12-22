@@ -273,7 +273,10 @@ final class AppModel: ObservableObject {
 
     /// Copy images from outside the watched folders into the library, so downloads and temp files don't vanish
     func importIfNeeded(_ url: URL) throws -> URL {
-        folders.contains(where: url.isInside) ? url : try Self.copyImage(url, to: library)
+        if folders.contains(where: url.isInside) { return url }
+        // Otherwise a damaged file would stay behind in the library
+        guard ImageLoader.isReadable(url) else { throw Tools.Failure("Could not read \(url.lastPathComponent)") }
+        return try Self.copyImage(url, to: library)
     }
 
     /// Returns the existing copy when the same image was imported before under the same name
