@@ -50,6 +50,8 @@ struct Tests {
         appearance()
         integrations()
         lazygitAndCode()
+        duplicates()
+        templates()
         palettePreview(in: dir.deletingLastPathComponent().appendingPathComponent("test-preview"))
         collageLayouts()
         files(in: dir)
