@@ -30,6 +30,7 @@ The name comes from the fan decks painters use to pick paint colors.
 - Menu bar: shuffle, go back to the previous wallpaper, regenerate colors or turn the timed shuffle and the schedule on and off. Closing the window leaves Fandeck running in the menu bar.
 - Updates: Fandeck asks GitHub once a day whether there is a newer version and shows a link to it in the window and the menu bar. It never installs anything by itself, and you can turn the check off on the Setup page.
 - Setup page: connects kitty, Ghostty, btop, Neovim, VS Code and lazygit and controls open at login.
+- Shortcuts: actions to set a wallpaper, shuffle, go back and choose the palette style, for the Shortcuts app and Spotlight.
 - Templates: switches for tmux, fzf and bat, and your own templates for any other app that reads a text file.
 
 ## Screenshots
@@ -43,7 +44,7 @@ The name comes from the fan decks painters use to pick paint colors.
 ## Requirements
 
 - macOS 14 or later, on Apple silicon or Intel
-- Xcode Command Line Tools to build the app
+- Xcode Command Line Tools to build the app. The Shortcuts actions are only included when Xcode itself is installed and selected
 
 ## Install
 
@@ -112,6 +113,19 @@ For VS Code, Fandeck installs a small theme extension with a dark and a light th
 
 For lazygit, Fandeck adds one `theme` line under `gui` in `config.yml` and rewrites it with each palette. An open lazygit loads it when its window gets the focus. If your config already has a theme, Fandeck leaves it alone.
 
+## Shortcuts
+
+The Shortcuts app lists these actions under Fandeck:
+
+| Action | What it does |
+| --- | --- |
+| Set Wallpaper and Colors | Sets an image, for example one from an earlier step, and matches the colors to it |
+| Shuffle Wallpaper | Sets a random image, from all of them or only your favorites |
+| Previous Wallpaper | Goes back to the one before |
+| Set Palette Style | Auto, system, dark or light |
+
+Each one waits until Fandeck is done and stops the shortcut if something goes wrong. The first three return the name of the image. From macOS 26 on, an automation in the Shortcuts app can run them, for example when a Focus turns on. The actions are defined in `app/Intents.swift`.
+
 ## tmux, fzf and bat
 
 The Templates part of the Setup page has a switch for each of these that is installed. Turning one on adds its template and makes the app load the result, and turning it off undoes both. Configs get a backup first.
@@ -153,8 +167,8 @@ The app still has to load the file, and some only read it when they start. Each 
 | File | Role |
 | --- | --- |
 | `app/` | The SwiftUI app. `Engine.swift` sets the wallpaper on every Space, reloads kitty and Ghostty, maps the accent color of the palette to the nearest `AppleAccentColor`, sets a matching `AppleHighlightColor` and notifies running apps of the change. `PaletteBuilder.swift` picks the palette. The app also watches the wallpaper store to catch changes made in System Settings and your wallpaper folders for new images. |
-| `tools/make-icon.swift` | Draws the app icon with CoreGraphics. `tools/make-icon.sh` turns the drawing into `AppIcon.icns`. |
-| `tests/` | Logic tests for the schedule, shuffle and history, shortcuts, favorites and search, displays, the update check, the palette preview, the accent choice, light and dark mode, btop, Neovim, VS Code and lazygit, duplicate images, templates, the palette, the wallpaper store, terminal config edits, palette style, trash, collage layouts, thumbnails, folder scanning, file watching and installing. Run them with `./build.sh test`. |
+| `tools/make-icon.swift` | Draws the app icon with CoreGraphics. `tools/make-icon.sh` turns the drawing inturns the drawing into `AppIcon.icns`. `tools/intent-protocols.json` tells the compiler which types describe the Shortcuts actions. |. |
+| `tests/` | Logic tests for the schedule, shuffle and history, shortcuts, favorites and search, displays, the update check, the palette preview, the accent choice, light and dark mode, btop, Neovim, VS Code and lazygit, duplicate images, templates, the Shortcuts actions, the palette, the wallpaper store, terminal config edits, palette style, trash, collage layouts, thumbnails, folder scanning, file watching and installing. Run them with `./build.sh test`. |
 
 `NSWorkspace.setDesktopImageURL` only changes the wallpaper of the current Space. To cover every Space, Fandeck writes the same entry that the "Show on all Spaces" option in System Settings writes, in `~/Library/Application Support/com.apple.wallpaper/Store/Index.plist`. It then restarts `WallpaperAgent` to load the change.
 
