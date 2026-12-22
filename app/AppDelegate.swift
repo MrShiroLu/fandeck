@@ -12,6 +12,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     /// Brings the main window back from the menu bar, Finder, Spotlight or the Dock
     static func showMainWindow() {
         NSApp.setActivationPolicy(.regular)
+        AppModel.shared.windowOpen = true
         if let window = NSApp.windows.first(where: \.isMainAppWindow) {
             window.makeKeyAndOrderFront(nil)
         } else {
@@ -37,8 +38,20 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         _ = AppModel.shared
         // When the window closes, leave the Dock and keep running in the menu bar
         NotificationCenter.default.addObserver(forName: NSWindow.willCloseNotification, object: nil, queue: .main) { note in
-            guard (note.object as? NSWindow)?.isMainAppWindow == true else { return }
-            DispatchQueue.main.async { NSApp.setActivationPolicy(.accessory) }
+            guard let window = note.object as? NSWindow, window.isMainAppWindow else { return }
+            DispatchQueue.main.async {
+                NSApp.setActivationPolicy(.accessory)
+                guard !window.isVisible else { return }
+                AppModel.shared.windowOpen = false
+                ImageLoader.emptyMemory()
+            }
+        }
+        // However the window came back, it needs its page
+        NotificationCenter.default.addObserver(forName: NSWindow.didChangeOcclusionStateNotification, object: nil, queue: .main) { note in
+            guard let window = note.object as? NSWindow, window.isMainAppWindow, window.isVisible else { return }
+            DispatchQueue.main.async {
+                if window.isVisible, !AppModel.shared.windowOpen { AppModel.shared.windowOpen = true }
+            }
         }
     }
 

@@ -136,11 +136,13 @@ struct ContentView: View {
             .padding(.top, 2)
 
             Group {
-                switch model.tab {
-                case .gallery: GalleryView()
-                case .collage: CollageView()
-                case .schedule: ScheduleView()
-                case .setup: SetupView()
+                if model.windowOpen {
+                    switch model.tab {
+                    case .gallery: GalleryView()
+                    case .collage: CollageView()
+                    case .schedule: ScheduleView()
+                    case .setup: SetupView()
+                    }
                 }
             }
             .padding(.horizontal, 24)
@@ -420,6 +422,7 @@ struct MenuBarContent: View {
 
     private func openMain() {
         NSApp.setActivationPolicy(.regular)
+        model.windowOpen = true
         openWindow(id: "main")
         NSApp.activate()
     }

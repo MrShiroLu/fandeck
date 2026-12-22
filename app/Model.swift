@@ -111,6 +111,8 @@ final class AppModel: ObservableObject {
             registerShortcuts()
         }
     }
+    /// SwiftUI keeps the views of a closed window, and they keep their images, so the page is taken out until it opens again
+    @Published var windowOpen = true
     /// True while a shortcut is being recorded, so pressing the old one doesn't fire it
     @Published var shortcutsPaused = false { didSet { registerShortcuts() } }
     /// Shortcuts that macOS or another app already uses
