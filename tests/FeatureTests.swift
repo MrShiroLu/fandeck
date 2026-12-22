@@ -266,6 +266,17 @@ extension Tests {
         check((try? Templates.fill(Templates.example, Templates.values(palette)))?.contains("{{") == false, "the example has no mistakes")
     }
 
+    static func cursor() {
+        let hexes = PaletteBuilder.hexes(from: stripes(["#C0392B", "#27AE60", "#2980B9"]), light: false)!
+        let path = "/w/cursor-\(UUID().uuidString).png", before = UserDefaults.standard.object(forKey: AccentChoice.defaultsKey)
+        defer { UserDefaults.standard.set(before, forKey: AccentChoice.defaultsKey) }
+        func files() -> [String: String] { Dictionary(uniqueKeysWithValues: try! PaletteFiles.files(hexes, wallpaper: path).map { ($0.name, $0.text) }) }
+        let auto = hexes[AccentChoice.index(in: hexes, choice: nil)], other = hexes[1...6].first { $0 != auto }!
+        check(files()["colors-kitty.conf"]!.contains("\ncursor \(auto)\ncursor_text_color \(hexes[0])\n") && files()["ghostty.conf"]!.contains("\ncursor-color = \(auto)\n"), "the text cursor has the accent color")
+        AccentChoice.save(other, for: path)
+        check(files()["colors-kitty.conf"]!.contains("\ncursor \(other)\n") && files()["ghostty.conf"]!.contains("\ncursor-color = \(other)\n") && files()["colors.json"]!.contains("\"cursor\" : \"\(other)\""), "and follows an accent picked by hand")
+    }
+
     static func readyTemplates() {
         let fm = FileManager.default
         let hexes = PaletteBuilder.hexes(from: stripes(["#C0392B", "#27AE60", "#2980B9"]), light: false)!
