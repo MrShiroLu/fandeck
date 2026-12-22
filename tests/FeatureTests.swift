@@ -266,6 +266,40 @@ extension Tests {
         check((try? Templates.fill(Templates.example, Templates.values(palette)))?.contains("{{") == false, "the example has no mistakes")
     }
 
+    static func readyTemplates() {
+        let fm = FileManager.default
+        let hexes = PaletteBuilder.hexes(from: stripes(["#C0392B", "#27AE60", "#2980B9"]), light: false)!
+        let palette = Palette(background: Color(hex: hexes[0])!, foreground: Color(hex: hexes[7])!, colors: hexes.map { Color(hex: $0)! }, hexes: hexes, wallpaper: "/w/a.png", chosenAccent: nil)
+        for ready in ReadyTemplate.all {
+            let (output, text) = Templates.parse(ready.text, name: ready.file)
+            let filled = try? Templates.fill(text, Templates.values(palette))
+            check(output.path.hasPrefix(home.path + "/.c") && filled?.contains(hexes[0]) == true && filled?.contains("{{") == false, "the \(ready.app) template has a place to go and no mistakes")
+        }
+        let bat = try! Templates.fill(Templates.parse(ReadyTemplate.bat.text, name: "x").text, Templates.values(palette))
+        check((try? PropertyListSerialization.propertyList(from: Data(bat.utf8), format: nil)) is [String: Any], "the bat theme is a valid property list")
+
+        for (old, line) in [("a blank line at the end stays\n\n", ReadyTemplate.tmuxLine), ("set -g mouse on\nrun '~/.tmux/plugins/tpm/tpm'\n", ReadyTemplate.tmuxLine), ("--theme=\"Nord\"\n", ReadyTemplate.batLine), ("alias a=b\n", ReadyTemplate.fzfLine)] {
+            let linked = SetupModel.adding(line, to: old, atTop: false)
+            check(linked.hasSuffix(line + "\n") && SetupModel.links(linked, to: line) && SetupModel.removing(line, from: linked) == old, "\(line.prefix(12))… is added at the end and removed again")
+        }
+
+        let dir = fm.temporaryDirectory.appendingPathComponent("fandeck-switch-\(UUID().uuidString)")
+        defer { try? fm.removeItem(at: dir) }
+        func text(_ path: String) -> String? { try? String(contentsOf: dir.appendingPathComponent(path), encoding: .utf8) }
+        try! Templates.setOn("a", true, text: "ready", in: dir)
+        check(text("a") == "ready", "turning a ready-made template on writes it")
+        try! Templates.setOn("a", false, text: "ready", in: dir)
+        check(text("a") == nil && text("Off/a") == nil, "turning it off removes an unchanged one")
+        try! "edited".write(to: dir.appendingPathComponent("a"), atomically: true, encoding: .utf8)
+        try! Templates.setOn("a", false, text: "ready", in: dir)
+        check(text("a") == nil && text("Off/a") == "edited" && Templates.files(in: dir).isEmpty, "an edited one is put aside, where it isn't filled in")
+        try! Templates.setOn("a", true, text: "ready", in: dir)
+        check(text("a") == "edited" && text("Off/a") == nil, "and comes back with the edits")
+        try! fm.createDirectory(at: dir.appendingPathComponent("Off"), withIntermediateDirectories: true)
+        try! "older".write(to: dir.appendingPathComponent("Off/a"), atomically: true, encoding: .utf8)
+        check((try? Templates.setOn("a", false, in: dir)) == nil && text("a") == "edited" && text("Off/a") == "older", "a template that was put aside earlier is not replaced")
+    }
+
     static func engine() {
         check(Accent.nearest(to: Color(hex: "#FF0010")!) == 0 && Accent.nearest(to: Color(hex: "#0080FF")!) == 4
               && Accent.nearest(to: Color(hex: "#808080")!) == Accent.graphite, "accents match the closest system color")
