@@ -25,6 +25,7 @@ The name comes from the fan decks painters use to pick paint colors.
 - System Settings sync: if you change the wallpaper in System Settings, Fandeck updates the colors to match.
 - Keyboard shortcuts: ⌃⌥⌘N shuffles and ⌃⌥⌘P goes back, from any app. You can change or turn them off on the Setup page.
 - Menu bar: shuffle, go back to the previous wallpaper, regenerate colors or turn the timed shuffle and the schedule on and off. Closing the window leaves Fandeck running in the menu bar.
+- Updates: Fandeck asks GitHub once a day whether there is a newer version and shows a link to it in the window and the menu bar. It never installs anything by itself, and you can turn the check off on the Setup page.
 - Setup page: connects kitty and Ghostty and controls open at login.
 
 ## Screenshots
@@ -91,7 +92,7 @@ After a new palette, Fandeck sends kitty a `SIGUSR1` signal and Ghostty a `SIGUS
 | --- | --- |
 | `app/` | The SwiftUI app. `Engine.swift` sets the wallpaper on every Space, reloads kitty and Ghostty, maps the most vivid palette color to the nearest `AppleAccentColor`, sets a matching `AppleHighlightColor` and notifies running apps of the change. `PaletteBuilder.swift` picks the palette. The app also watches the wallpaper store to catch changes made in System Settings and your wallpaper folders for new images. |
 | `tools/make-icon.swift` | Draws the app icon with CoreGraphics. `tools/make-icon.sh` turns the drawing into `AppIcon.icns`. |
-| `tests/` | Logic tests for the schedule, shuffle and history, shortcuts, favorites and search, displays, the palette, the wallpaper store, terminal config edits, palette style, trash, collage layouts, thumbnails, folder scanning, file watching and installing. Run them with `./build.sh test`. |
+| `tests/` | Logic tests for the schedule, shuffle and history, shortcuts, favorites and search, displays, the update check, the palette, the wallpaper store, terminal config edits, palette style, trash, collage layouts, thumbnails, folder scanning, file watching and installing. Run them with `./build.sh test`. |
 
 `NSWorkspace.setDesktopImageURL` only changes the wallpaper of the current Space. To cover every Space, Fandeck writes the same entry that the "Show on all Spaces" option in System Settings writes, in `~/Library/Application Support/com.apple.wallpaper/Store/Index.plist`. It then restarts `WallpaperAgent` to load the change.
 
