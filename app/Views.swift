@@ -182,14 +182,31 @@ struct GalleryView: View {
     @State private var picking = false
     @State private var showFolders = false
     @State private var showTrash = false
+    @State private var query = ""
+    @State private var favoritesOnly = false
+
+    private var visible: [URL] {
+        Gallery.visible(model.wallpapers, query: query, favorites: model.favorites, favoritesOnly: favoritesOnly, sort: model.gallerySort)
+    }
 
     var body: some View {
+        let visible = visible
         VStack(alignment: .leading, spacing: 20) {
             header
             HStack(spacing: 8) {
                 Text("Wallpapers").font(.headline)
-                Text("\(model.wallpapers.count)").font(.callout.monospacedDigit()).opacity(0.5)
+                Text(visible.count == model.wallpapers.count ? "\(visible.count)" : "\(visible.count) of \(model.wallpapers.count)").font(.callout.monospacedDigit()).opacity(0.5)
                 Spacer()
+                TextField("Search", text: $query)
+                    .textFieldStyle(.roundedBorder)
+                    .frame(width: 150)
+                    .onExitCommand { query = "" }
+                Toggle(isOn: $favoritesOnly) { Image(systemName: favoritesOnly ? "star.fill" : "star") }
+                    .toggleStyle(.button).help("Show favorites only").accessibilityLabel("Show favorites only")
+                Picker("Sort", selection: $model.gallerySort) {
+                    ForEach(GallerySort.allCases) { Text($0.rawValue).tag($0) }
+                }
+                .labelsHidden().fixedSize().help("Sort by")
                 Button { model.scan() } label: { Image(systemName: "arrow.clockwise") }
                     .buttonStyle(.borderless).help("Rescan folders")
                 Button { showTrash = true } label: {
@@ -210,8 +227,11 @@ struct GalleryView: View {
                     }
                 }
                 .opacity(0.6).frame(maxWidth: .infinity, minHeight: 120)
+            } else if visible.isEmpty {
+                Text(query.isEmpty ? "No favorites yet. Point at an image and click its star." : "No images match.")
+                    .opacity(0.6).frame(maxWidth: .infinity, minHeight: 120)
             }
-            gallery
+            gallery(visible)
         }
         .fileImporter(isPresented: $picking, allowedContentTypes: [.image]) { result in
             if case .success(let url) = result { model.apply(url) }
@@ -255,23 +275,14 @@ struct GalleryView: View {
         }
     }
 
-    private var gallery: some View {
+    private func gallery(_ urls: [URL]) -> some View {
         ScrollView {
             LazyVGrid(columns: [GridItem(.adaptive(minimum: 150), spacing: 12)], spacing: 12) {
-                ForEach(model.wallpapers, id: \.self) { url in
-                    let selected = url.standardizedFileURL == model.current?.standardizedFileURL
-                    Button { model.apply(url) } label: {
-                        Thumbnail(url: url)
-                            .frame(height: 96)
-                            .clipShape(RoundedRectangle(cornerRadius: 6))
-                            .overlay(RoundedRectangle(cornerRadius: 6).strokeBorder(selected ? model.accent : .clear, lineWidth: 2))
-                            .contentShape(Rectangle())
-                    }
-                    .buttonStyle(.plain)
-                    .disabled(model.busy)
-                    .help(url.lastPathComponent)
+                ForEach(urls, id: \.self) { url in
+                    GalleryCell(url: url)
                     .contextMenu {
                         Button("Apply") { model.apply(url) }
+                        Button(model.isFavorite(url) ? "Remove from Favorites" : "Add to Favorites") { model.toggleFavorite(url) }
                         Button("Show in Finder") { NSWorkspace.shared.activateFileViewerSelecting([url]) }
                         Divider()
                         Button("Move to Trash") { model.trash(url) }
@@ -279,6 +290,44 @@ struct GalleryView: View {
                 }
             }
         }
+    }
+}
+
+/// Click to apply; the star shows on favorites and under the pointer
+struct GalleryCell: View {
+    @EnvironmentObject var model: AppModel
+    let url: URL
+    @State private var hovered = false
+
+    var body: some View {
+        let selected = url.standardizedFileURL == model.current?.standardizedFileURL
+        let favorite = model.isFavorite(url)
+        Button { model.apply(url) } label: {
+            Thumbnail(url: url)
+                .frame(height: 96)
+                .clipShape(RoundedRectangle(cornerRadius: 6))
+                .overlay(RoundedRectangle(cornerRadius: 6).strokeBorder(selected ? model.accent : .clear, lineWidth: 2))
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .disabled(model.busy)
+        .help(url.lastPathComponent)
+        .overlay(alignment: .topTrailing) {
+            if favorite || hovered {
+                Button { model.toggleFavorite(url) } label: {
+                    Image(systemName: favorite ? "star.fill" : "star")
+                        .font(.system(size: 11, weight: .semibold))
+                        .foregroundStyle(favorite ? Color.yellow : .white)
+                        .frame(width: 22, height: 22)
+                        .background(.black.opacity(0.55), in: RoundedRectangle(cornerRadius: 5))
+                }
+                .buttonStyle(.plain)
+                .padding(5)
+                .help(favorite ? "Remove from favorites" : "Add to favorites")
+                .accessibilityLabel(favorite ? "Remove from favorites" : "Add to favorites")
+            }
+        }
+        .onHover { hovered = $0 }
     }
 }
 

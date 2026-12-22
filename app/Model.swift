@@ -54,6 +54,10 @@ final class AppModel: ObservableObject {
             if shuffleEnabled { lastChange = Date() }
         }
     }
+    @Published var shuffleFavorites: Bool { didSet { UserDefaults.standard.set(shuffleFavorites, forKey: "shuffleFavorites") } }
+    /// Paths of the starred images
+    @Published var favorites: Set<String> { didSet { UserDefaults.standard.set(favorites.sorted(), forKey: "favorites") } }
+    @Published var gallerySort: GallerySort { didSet { UserDefaults.standard.set(gallerySort.rawValue, forKey: "gallerySort") } }
     @Published var shuffleMinutes: Int { didSet { UserDefaults.standard.set(shuffleMinutes, forKey: "shuffleMinutes") } }
     @Published var shuffleShortcut: Shortcut? {
         didSet {
@@ -101,6 +105,9 @@ final class AppModel: ObservableObject {
         history = (UserDefaults.standard.stringArray(forKey: "history") ?? []).map { URL(fileURLWithPath: $0) }
         shuffleEnabled = UserDefaults.standard.bool(forKey: "shuffleEnabled")
         shuffleMinutes = UserDefaults.standard.object(forKey: "shuffleMinutes") as? Int ?? 60
+        shuffleFavorites = UserDefaults.standard.bool(forKey: "shuffleFavorites")
+        favorites = Set(UserDefaults.standard.stringArray(forKey: "favorites") ?? [])
+        gallerySort = UserDefaults.standard.string(forKey: "gallerySort").flatMap(GallerySort.init) ?? .newest
         let changed = UserDefaults.standard.double(forKey: "lastWallpaperChange")
         lastChange = changed > 0 ? Date(timeIntervalSince1970: changed) : Date()
         shuffleShortcut = Shortcut.load("shuffleShortcut", default: .shuffle)
@@ -190,7 +197,7 @@ final class AppModel: ObservableObject {
     }
 
     func applyRandom() {
-        if let url = Shuffle.pick(from: wallpapers, current: current, history: history) { apply(url) }
+        if let url = Shuffle.pick(from: shufflePool, current: current, history: history) { apply(url) }
     }
 
     /// Regenerate colors without touching the wallpaper

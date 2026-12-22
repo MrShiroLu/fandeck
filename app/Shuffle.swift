@@ -60,7 +60,7 @@ extension AppModel {
     func checkShuffle() {
         // Until the first scan finishes there is nothing to pick; the end of the scan checks again
         guard let next = nextShuffle, !busy, Date() >= next,
-              let url = Shuffle.pick(from: wallpapers, current: current, history: history) else { return }
+              let url = Shuffle.pick(from: shufflePool, current: current, history: history) else { return }
         // Restart the countdown even if this shuffle fails, so it doesn't retry every 30 seconds
         lastChange = Date()
         apply(url)
@@ -87,6 +87,8 @@ struct ShuffleRow: View {
                 Text(detail).font(.caption).opacity(0.55)
             }
             Spacer()
+            Toggle("Favorites only", isOn: $model.shuffleFavorites).toggleStyle(.checkbox).font(.callout)
+                .help("Needs at least two favorites. Star images in the gallery.")
             Toggle("", isOn: $model.shuffleEnabled).labelsHidden().toggleStyle(.switch).controlSize(.small)
         }
         .padding(.horizontal, 12)
