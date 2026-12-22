@@ -90,6 +90,23 @@ extension Tests {
         check((try? Updates.version(from: Data(#"{"message": "Not Found"}"#.utf8))) == nil, "an answer without a release is an error")
     }
 
+    static func palettePreview(in dir: URL) {
+        try? FileManager.default.removeItem(at: dir)
+        try! FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        let image = dir.appendingPathComponent("a.png")
+        writeImage(image, width: 300, height: 200, gray: 0.9)
+        check(PalettePreview.cached(image, theme: .dark) == nil, "nothing is worked out before it is asked for")
+        let dark = PalettePreview.hexes(image, theme: .dark)
+        check(dark != nil && dark == (try? Engine.colors(of: image, theme: .dark).hexes), "the preview shows the colors that applying gives")
+        check(PalettePreview.cached(image, theme: .dark) == dark && PalettePreview.cached(image, theme: .light) == nil, "previews are kept per palette style")
+        check(PalettePreview.hexes(image, theme: .auto) == PalettePreview.hexes(image, theme: .light) && PalettePreview.hexes(image, theme: .light) != dark,
+              "auto previews a bright image in light colors")
+        writeImage(image, width: 320, height: 200, gray: 0.1)
+        check(PalettePreview.cached(image, theme: .dark) == nil, "an edited image gets a new preview")
+        try! "text".write(to: dir.appendingPathComponent("b.png"), atomically: true, encoding: .utf8)
+        check(PalettePreview.hexes(dir.appendingPathComponent("b.png"), theme: .dark) == nil, "a damaged image has no preview")
+    }
+
     static func engine() {
         check(Accent.nearest(to: Color(hex: "#FF0010")!) == 0 && Accent.nearest(to: Color(hex: "#0080FF")!) == 4
               && Accent.nearest(to: Color(hex: "#808080")!) == Accent.graphite, "accents match the closest system color")

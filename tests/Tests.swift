@@ -46,6 +46,7 @@ struct Tests {
         paletteBuilder()
         updates()
         engine()
+        palettePreview(in: dir.deletingLastPathComponent().appendingPathComponent("test-preview"))
         collageLayouts()
         files(in: dir)
         trash(in: dir.deletingLastPathComponent().appendingPathComponent("test-trash"))
