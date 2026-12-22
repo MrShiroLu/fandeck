@@ -30,9 +30,7 @@ enum Engine {
         let unchanged = text(walCache.appendingPathComponent("wal")) == wallpaper.path && text(themeFile) == theme.rawValue
         if unchanged && !force { return "" }
 
-        guard let image = ImageLoader.load(wallpaper, maxPixel: 512) else { throw Tools.Failure("Could not read \(wallpaper.lastPathComponent)") }
-        let light = theme == .light || (theme == .auto && PaletteBuilder.isBright(image))
-        guard let hexes = PaletteBuilder.hexes(from: image, light: light) else { throw Tools.Failure("Could not find colors in \(wallpaper.lastPathComponent)") }
+        let (hexes, light) = try colors(of: wallpaper, theme: theme)
         try PaletteFiles.write(hexes, wallpaper: wallpaper.path, to: walCache)
         try theme.rawValue.write(to: themeFile, atomically: true, encoding: .utf8)
 
@@ -41,6 +39,14 @@ enum Engine {
         try Accent.apply(accent, highlight: palette.accent)
         reloadTerminals()
         return "Matched the colors, accent: \(Accent.names[accent] ?? "")" + (light ? ", light palette" : "")
+    }
+
+    /// The palette of an image. The gallery preview uses it too, so it shows exactly what applying gives.
+    static func colors(of wallpaper: URL, theme: PaletteTheme) throws -> (hexes: [String], light: Bool) {
+        guard let image = ImageLoader.load(wallpaper, maxPixel: 512) else { throw Tools.Failure("Could not read \(wallpaper.lastPathComponent)") }
+        let light = theme == .light || (theme == .auto && PaletteBuilder.isBright(image))
+        guard let hexes = PaletteBuilder.hexes(from: image, light: light) else { throw Tools.Failure("Could not find colors in \(wallpaper.lastPathComponent)") }
+        return (hexes, light)
     }
 
     private static func reloadTerminals() {

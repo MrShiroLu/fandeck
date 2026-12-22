@@ -295,7 +295,7 @@ struct GalleryView: View {
     }
 }
 
-/// Click to apply; the star shows on favorites and under the pointer
+/// Click to apply; the star shows on favorites and under the pointer, together with the colors the image would give
 struct GalleryCell: View {
     @EnvironmentObject var model: AppModel
     let url: URL
@@ -307,6 +307,9 @@ struct GalleryCell: View {
         Button { model.choose(url) } label: {
             Thumbnail(url: url)
                 .frame(height: 96)
+                .overlay(alignment: .bottom) {
+                    if hovered && model.choosingChangesColors { PalettePreviewStrip(url: url, theme: model.theme) }
+                }
                 .clipShape(RoundedRectangle(cornerRadius: 6))
                 .overlay(RoundedRectangle(cornerRadius: 6).strokeBorder(selected ? model.accent : .clear, lineWidth: 2))
                 .contentShape(Rectangle())
