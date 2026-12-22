@@ -1,4 +1,4 @@
-// Tests for the gallery filter, extra displays and the built-in palette. They never set a wallpaper or a color.
+// Tests for the gallery filter, extra displays, the built-in palette and the update check. They never set a wallpaper or a color.
 import AppKit
 import SwiftUI
 
@@ -79,6 +79,15 @@ extension Tests {
         check(files["ghostty.conf"]!.contains("\npalette = 15=\(hexes[15])\n") && files["colors-kitty.conf"]!.contains("\ncolor15 \(hexes[15])\n"),
               "the terminal files list all 16 colors on their own lines")
         check(files["wal"] == path, "the wallpaper is recorded for the up-to-date check")
+    }
+
+    static func updates() {
+        for (latest, current, expected) in [("1.2", "1.1", true), ("1.10", "1.9", true), ("2.0", "1.9.3", true), ("1.1.1", "1.1", true),
+                                            ("1.1", "1.1", false), ("1.1.0", "1.1", false), ("1.0", "1.1", false), ("nightly", "1.1", false), ("", "1.1", false)] {
+            check(Updates.isNewer(latest, than: current) == expected, "\"\(latest)\" is \(expected ? "" : "not ")an update for \(current)")
+        }
+        check((try? Updates.version(from: Data(#"{"tag_name": "v1.2", "name": "Fandeck 1.2"}"#.utf8))) == "1.2", "the version comes from the release tag")
+        check((try? Updates.version(from: Data(#"{"message": "Not Found"}"#.utf8))) == nil, "an answer without a release is an error")
     }
 
     static func engine() {

@@ -44,6 +44,7 @@ struct Tests {
         gallery()
         displays()
         paletteBuilder()
+        updates()
         engine()
         collageLayouts()
         files(in: dir)
