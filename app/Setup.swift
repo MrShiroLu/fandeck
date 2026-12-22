@@ -11,25 +11,37 @@ enum Installer {
 
     /// Moves the app to /Applications and relaunches it from there. Returns false if nothing was relaunched.
     static func moveToApplications() -> Bool {
-        let fm = FileManager.default
         let source = Bundle.main.bundleURL
         let others = NSRunningApplication.runningApplications(withBundleIdentifier: Bundle.main.bundleIdentifier ?? "")
             .filter { $0 != .current }
         others.forEach { $0.terminate() }
         do {
-            if fm.fileExists(atPath: target.path) { try fm.removeItem(at: target) }
-            try fm.copyItem(at: source, to: target)
+            try replace(target, with: source)
         } catch {
             return false
         }
         // A move, not a copy: don't leave a second app behind. Fails harmlessly on read-only volumes.
-        try? fm.removeItem(at: source)
+        try? FileManager.default.removeItem(at: source)
         let config = NSWorkspace.OpenConfiguration()
         config.createsNewApplicationInstance = true
         NSWorkspace.shared.openApplication(at: target, configuration: config) { _, _ in
             DispatchQueue.main.async { NSApp.terminate(nil) }
         }
         return true
+    }
+
+    /// Copies `source` next to `target` first and swaps it in last, so a failed copy leaves the installed app in place
+    nonisolated static func replace(_ target: URL, with source: URL) throws {
+        let fm = FileManager.default
+        let staging = try fm.url(for: .itemReplacementDirectory, in: .userDomainMask, appropriateFor: target, create: true)
+        defer { try? fm.removeItem(at: staging) }
+        let new = staging.appendingPathComponent(target.lastPathComponent)
+        try fm.copyItem(at: source, to: new)
+        if fm.fileExists(atPath: target.path) {
+            _ = try fm.replaceItemAt(target, withItemAt: new, options: .usingNewMetadataOnly)
+        } else {
+            try fm.moveItem(at: new, to: target)
+        }
     }
 
     /// Turns on open at login once; if the user turns it off later, it stays off
