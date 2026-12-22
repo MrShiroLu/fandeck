@@ -337,6 +337,8 @@ struct Tests {
         check(thumb.map { max($0.width, $0.height) == 480 } == true, "thumbnail is scaled to 480 px")
         check(ImageLoader.thumbnail(images[0], maxPixel: 480) === thumb, "second thumbnail comes from the cache")
         check(ImageLoader.cached(images[0], maxPixel: 480) === thumb, "views can read the cached thumbnail directly")
+        ImageLoader.emptyMemory()
+        check(ImageLoader.cached(images[0], maxPixel: 480) == nil, "emptying the memory cache lets go of the thumbnails")
         let onDisk = (try? FileManager.default.contentsOfDirectory(atPath: ImageLoader.diskDirectory.path)) ?? []
         check(onDisk.count == 1 && onDisk[0].hasSuffix(".jpg"), "thumbnail is saved to the disk cache")
         check(thumb.map { $0.bitsPerPixel == 32 && $0.alphaInfo == .premultipliedFirst } == true,
