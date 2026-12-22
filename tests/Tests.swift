@@ -38,6 +38,7 @@ struct Tests {
         schedule()
         shuffle()
         shortcuts()
+        commands()
         terminalConfig()
         palette()
         menuBarIcon()
@@ -133,6 +134,18 @@ struct Tests {
         Shortcut.save(nil, as: name)
         check(Shortcut.load(name, default: .shuffle) == nil, "a cleared shortcut stays off")
         UserDefaults.standard.removeObject(forKey: name)
+    }
+
+    static func commands() {
+        let result = try! Tools.runSync("/bin/sh", ["-c", "echo out; echo err >&2; exit 3"])
+        check(result.status == 3 && result.output == "out\nerr", "a command returns its status and both outputs")
+        // The fastest of several runs, so a busy machine doesn't fail this
+        let fastest = (0..<10).map { _ in
+            let start = Date()
+            _ = try! Tools.runSync("/usr/bin/true", [])
+            return Date().timeIntervalSince(start)
+        }.min()!
+        check(fastest < 0.05, "a short command doesn't hold up the main thread")
     }
 
     static func terminalConfig() {
