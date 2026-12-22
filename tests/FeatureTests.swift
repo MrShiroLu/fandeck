@@ -107,6 +107,22 @@ extension Tests {
         check(PalettePreview.hexes(dir.appendingPathComponent("b.png"), theme: .dark) == nil, "a damaged image has no preview")
     }
 
+    static func accentChoice() {
+        let hexes = ["#101010", "#C05050", "#50A060", "#FFC800", "#5070C0", "#A060B0", "#60A0A0", "#E0E0E0"] + Array(repeating: "#808080", count: 8)
+        check(AccentChoice.index(in: hexes, choice: nil) == 3, "without a choice the most vivid color is the accent")
+        check(AccentChoice.index(in: hexes, choice: "#5070C0") == 4, "a chosen color is the accent")
+        check(AccentChoice.index(in: hexes, choice: "#3050A0") == 4, "in another palette of the image the closest color is the accent")
+        check(AccentChoice.index(in: hexes, choice: "junk") == 3, "a choice that can't be read is ignored")
+
+        let before = UserDefaults.standard.object(forKey: AccentChoice.defaultsKey)
+        AccentChoice.save("#5070C0", for: "/w/a.png")
+        AccentChoice.save("#C05050", for: "/w/x/../b.png")
+        check(AccentChoice.saved(for: "/w/a.png") == "#5070C0" && AccentChoice.saved(for: "/w/b.png") == "#C05050", "every image keeps its own accent")
+        AccentChoice.save(nil, for: "/w/a.png")
+        check(AccentChoice.saved(for: "/w/a.png") == nil && AccentChoice.saved(for: "/w/b.png") != nil, "Auto forgets the choice of one image only")
+        UserDefaults.standard.set(before, forKey: AccentChoice.defaultsKey)
+    }
+
     static func engine() {
         check(Accent.nearest(to: Color(hex: "#FF0010")!) == 0 && Accent.nearest(to: Color(hex: "#0080FF")!) == 4
               && Accent.nearest(to: Color(hex: "#808080")!) == Accent.graphite, "accents match the closest system color")
