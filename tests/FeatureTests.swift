@@ -1,6 +1,7 @@
 // Tests for the gallery filter, extra displays, the built-in palette and the update check. They never set a wallpaper or a color.
 import AppKit
 import SwiftUI
+import UniformTypeIdentifiers
 
 extension Tests {
     static func gallery() {
@@ -275,6 +276,14 @@ extension Tests {
         check(files()["colors-kitty.conf"]!.contains("\ncursor \(auto)\ncursor_text_color \(hexes[0])\n") && files()["ghostty.conf"]!.contains("\ncursor-color = \(auto)\n"), "the text cursor has the accent color")
         AccentChoice.save(other, for: path)
         check(files()["colors-kitty.conf"]!.contains("\ncursor \(other)\n") && files()["ghostty.conf"]!.contains("\ncursor-color = \(other)\n") && files()["colors.json"]!.contains("\"cursor\" : \"\(other)\""), "and follows an accent picked by hand")
+    }
+
+    static func intents() {
+        check(PaletteStyleOption.caseDisplayRepresentations.count == PaletteTheme.allCases.count && PaletteTheme.allCases.allSatisfy { PaletteStyleOption(rawValue: $0.rawValue)?.theme == $0 },
+              "the palette style action has every style")
+        for (name, type, expected) in [("a b.jpg", UTType.jpeg, "a b.jpg"), ("Photo", .heic, "Photo.heic"), ("../../x/evil.png", .png, "evil.png"), ("", .jpeg, "Image.jpeg"), (".hidden", nil, "Image.png")] as [(String, UTType?, String)] {
+            check(SetWallpaperIntent.fileName(name, type: type) == expected, "an image called \"\(name)\" from a shortcut is saved as \(expected)")
+        }
     }
 
     static func readyTemplates() {

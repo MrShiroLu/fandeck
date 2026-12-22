@@ -54,6 +54,7 @@ struct Tests {
         templates()
         readyTemplates()
         cursor()
+        intents()
         palettePreview(in: dir.deletingLastPathComponent().appendingPathComponent("test-preview"))
         collageLayouts()
         files(in: dir)
