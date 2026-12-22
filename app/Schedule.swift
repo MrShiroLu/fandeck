@@ -38,8 +38,12 @@ struct ScheduleState: Codable {
 
     static let file = supportDir.appendingPathComponent("schedule.json")
 
-    static func load() -> ScheduleState {
-        (try? Data(contentsOf: file)).flatMap { try? JSONDecoder().decode(ScheduleState.self, from: $0) } ?? ScheduleState()
+    /// Nil when the file exists but can't be read; it is set aside then, so saving new rules doesn't overwrite it
+    static func load(from file: URL = file) -> ScheduleState? {
+        guard FileManager.default.fileExists(atPath: file.path) else { return ScheduleState() }
+        if let data = try? Data(contentsOf: file), let state = try? JSONDecoder().decode(ScheduleState.self, from: data) { return state }
+        setAside(file)
+        return nil
     }
 }
 

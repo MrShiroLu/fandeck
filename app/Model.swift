@@ -89,11 +89,13 @@ final class AppModel: ObservableObject {
     var accent: Color { palette?.accent ?? .accentColor }
 
     private init() {
-        folders = (UserDefaults.standard.stringArray(forKey: "folders") ?? [defaultLibrary.path]).map { URL(fileURLWithPath: $0) }
+        let savedFolders = (UserDefaults.standard.stringArray(forKey: "folders") ?? [defaultLibrary.path]).map { URL(fileURLWithPath: $0) }
+        folders = savedFolders
         followSystem = UserDefaults.standard.object(forKey: "followSystem") as? Bool ?? true
-        trashItems = Self.trashStore.load()
+        trashItems = Self.trashStore.load(fallback: savedFolders.first ?? defaultLibrary)
         theme = UserDefaults.standard.string(forKey: "theme").flatMap(PaletteTheme.init) ?? .dark
-        let schedule = ScheduleState.load()
+        let savedSchedule = ScheduleState.load()
+        let schedule = savedSchedule ?? ScheduleState()
         rules = schedule.rules
         scheduleEnabled = schedule.enabled
         history = (UserDefaults.standard.stringArray(forKey: "history") ?? []).map { URL(fileURLWithPath: $0) }
@@ -109,7 +111,7 @@ final class AppModel: ObservableObject {
         watchFolders()
         startTimer()
         registerShortcuts()
-        purgeTrash()
+        if savedSchedule == nil { status = "The schedule file could not be read. It was kept in \(supportDir.tildePath)." }
     }
 
     func reload() {

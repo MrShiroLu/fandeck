@@ -23,6 +23,12 @@ extension URL {
     }
 }
 
+/// Renames a file that can't be read, so the next save doesn't overwrite what is left of it
+func setAside(_ file: URL) {
+    let stamp = Int(Date().timeIntervalSince1970)
+    try? FileManager.default.moveItem(at: file, to: file.appendingPathExtension("unreadable-\(stamp)"))
+}
+
 // MARK: - Colors
 
 extension Color {

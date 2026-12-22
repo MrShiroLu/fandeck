@@ -20,8 +20,28 @@ struct TrashStore {
 
     func url(of item: TrashItem) -> URL { directory.appendingPathComponent(item.stored) }
 
-    func load() -> [TrashItem] {
-        (try? Data(contentsOf: index)).flatMap { try? JSONDecoder().decode([TrashItem].self, from: $0) } ?? []
+    /// Reads the index. Images in the folder that the index doesn't list, because it was damaged or not saved,
+    /// are added back; their old folder is unknown, so they go to `fallback` when put back.
+    func load(fallback: URL) -> [TrashItem] {
+        let fm = FileManager.default
+        var items: [TrashItem] = []
+        if fm.fileExists(atPath: index.path) {
+            if let data = try? Data(contentsOf: index), let saved = try? JSONDecoder().decode([TrashItem].self, from: data) {
+                items = saved
+            } else {
+                setAside(index)
+            }
+        }
+        let known = Set(items.map(\.stored))
+        let lost = ((try? fm.contentsOfDirectory(atPath: directory.path)) ?? []).filter { name in
+            // Stored names are a 36 character UUID, a dash and the original name
+            !known.contains(name) && name.count > 37 && UUID(uuidString: String(name.prefix(36))) != nil
+        }
+        guard !lost.isEmpty else { return items }
+        items += lost.sorted().map { TrashItem(original: fallback.appendingPathComponent(String($0.dropFirst(37))).path, stored: $0) }
+        // Saved right away, so the 30 days count from now and not from every launch
+        try? save(items)
+        return items
     }
 
     func save(_ items: [TrashItem]) throws {

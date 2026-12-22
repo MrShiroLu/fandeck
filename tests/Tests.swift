@@ -162,7 +162,7 @@ struct Tests {
               "trashing moves the file out of the wallpaper folder into the trash folder")
         check(AppModel.listImages(in: [folder]).isEmpty, "a trashed image drops out of the folder scan")
         try! store.save([item])
-        check(store.load() == [item], "the trash index survives a save and load")
+        check(store.load(fallback: folder) == [item], "the trash index survives a save and load")
 
         let back = try! store.putBack(item)
         check(back.standardizedFileURL.path == image.standardizedFileURL.path && fm.fileExists(atPath: image.path),
