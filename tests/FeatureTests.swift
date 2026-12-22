@@ -123,6 +123,23 @@ extension Tests {
         UserDefaults.standard.set(before, forKey: AccentChoice.defaultsKey)
     }
 
+    static func appearance() {
+        let a = URL(fileURLWithPath: "/w/a.png"), b = URL(fileURLWithPath: "/w/b.png")
+        func step(_ last: Bool?, _ dark: Bool, _ image: URL?, _ theme: PaletteTheme = .dark) -> Appearance.Step {
+            Appearance.step(from: last, to: dark, image: image, current: a, theme: theme)
+        }
+        check(step(false, true, b) == .apply(b) && step(true, false, b, .system) == .apply(b), "a mode change applies that mode's wallpaper")
+        check(step(true, true, b, .system) == .nothing, "nothing happens while the mode stays the same")
+        check(step(nil, true, b, .system) == .nothing, "the first launch only takes note of the mode")
+        check(step(false, true, nil, .system) == .recolor && step(false, true, a, .system) == .recolor, "without a new wallpaper the System style still gets new colors")
+        check(step(false, true, nil, .auto) == .nothing && step(false, true, nil, .light) == .nothing, "other styles ignore the mode")
+        check(PaletteTheme.system.resolved(dark: true) == .dark && PaletteTheme.system.resolved(dark: false) == .light
+              && PaletteTheme.auto.resolved(dark: true) == .auto && PaletteTheme.light.resolved(dark: true) == .light, "only System depends on the mode")
+        var modes = ModeWallpapers()
+        modes[dark: true] = "/w/a.png"
+        check(modes.dark == "/w/a.png" && modes.light == nil && modes[dark: false] == nil, "each mode keeps its own wallpaper")
+    }
+
     static func engine() {
         check(Accent.nearest(to: Color(hex: "#FF0010")!) == 0 && Accent.nearest(to: Color(hex: "#0080FF")!) == 4
               && Accent.nearest(to: Color(hex: "#808080")!) == Accent.graphite, "accents match the closest system color")

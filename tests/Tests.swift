@@ -47,6 +47,7 @@ struct Tests {
         updates()
         engine()
         accentChoice()
+        appearance()
         palettePreview(in: dir.deletingLastPathComponent().appendingPathComponent("test-preview"))
         collageLayouts()
         files(in: dir)
