@@ -16,7 +16,7 @@ The name comes from the fan decks painters use to pick paint colors.
 - Favorites and search: star images to find them quickly, search by file name, and sort by date or name.
 - Several displays: with more than one display connected, Apply to in the gallery sets an image on all of them or on a single one. An extra display with its own image keeps it when the wallpaper shuffles or a schedule rule fires. The colors follow the main display, the one with the menu bar.
 - Trash: right-click an image and choose Move to Trash. The Trash button in the gallery lists trashed images, where you can put them back or delete them for good. Images left there are deleted after 30 days.
-- Wallpaper folders: choose which folders Fandeck reads from. It starts with `~/Pictures/Wallpapers`. Subfolders are included, and images you add or delete in Finder show up right away. An image applied from anywhere else is copied into the primary folder, the first one in the list, so it stays available.
+- Wallpaper folders: choose which folders Fandeck reads from. It starts with `~/Pictures/Wallpapers`. Subfolders are included, exact copies of an image are shown once, and images you add or delete in Finder show up right away. An image applied from anywhere else is copied into the primary folder, the first one in the list, so it stays available.
 - Collage: combine up to 9 images in a grid, feature, column or row layout. You can adjust the spacing, corner radius and background color. Collages are saved at your screen's full resolution.
 - Schedule: change the wallpaper by day and time, for example a light image on weekday mornings and a dark one every evening. A rule stays in effect until the next rule fires. If the Mac was asleep when a rule was due, it runs on wake.
 - Light and dark mode: give each mode its own wallpaper on the Schedule page, and Fandeck switches when macOS does. It holds until the shuffle, a schedule rule or you change it.
@@ -30,6 +30,7 @@ The name comes from the fan decks painters use to pick paint colors.
 - Menu bar: shuffle, go back to the previous wallpaper, regenerate colors or turn the timed shuffle and the schedule on and off. Closing the window leaves Fandeck running in the menu bar.
 - Updates: Fandeck asks GitHub once a day whether there is a newer version and shows a link to it in the window and the menu bar. It never installs anything by itself, and you can turn the check off on the Setup page.
 - Setup page: connects kitty, Ghostty, btop, Neovim, VS Code and lazygit and controls open at login.
+- Your own templates: color any other app that reads a text file.
 
 ## Screenshots
 
@@ -111,13 +112,38 @@ For VS Code, Fandeck installs a small theme extension with a dark and a light th
 
 For lazygit, Fandeck adds one `theme` line under `gui` in `config.yml` and rewrites it with each palette. An open lazygit loads it when its window gets the focus. If your config already has a theme, Fandeck leaves it alone.
 
+## Your own templates
+
+For other apps, put a template in `~/.config/fandeck/templates`. Open Folder on the Setup page creates the folder with an example. Fandeck fills in the placeholders with every new palette, and Apply does it right away.
+
+This one colors the status bar of tmux:
+
+```conf
+# fandeck: ~/.config/tmux/colors.conf
+set -g status-style "bg={{color4}},fg={{background}}"
+```
+
+The first line says where the result goes. Put it in a comment of the file's own format, such as `/* fandeck: ~/site/colors.css */`. Without it, the file goes to `~/.cache/wal` under the template's name, which suits JSON and other formats without comments.
+
+| Placeholder | Value |
+| --- | --- |
+| `{{background}}`, `{{foreground}}`, `{{cursor}}` | The main colors, as `#RRGGBB` |
+| `{{color0}}` to `{{color15}}` | The 16 terminal colors |
+| `{{accent}}` | The accent color of the palette |
+| `{{color4.hex}}` | The color without `#` |
+| `{{color4.rgb}}` | The color as `r, g, b` |
+| `{{mode}}` | `dark` or `light` |
+| `{{wallpaper}}` | The path of the image |
+
+The app still has to load the file, for example with `source-file` in `tmux.conf`, and some only read it when they start. If the file already exists, Fandeck keeps a backup the first time. A template can replace any file in your home folder, so read templates from other people before you use them.
+
 ## How it works
 
 | File | Role |
 | --- | --- |
 | `app/` | The SwiftUI app. `Engine.swift` sets the wallpaper on every Space, reloads kitty and Ghostty, maps the accent color of the palette to the nearest `AppleAccentColor`, sets a matching `AppleHighlightColor` and notifies running apps of the change. `PaletteBuilder.swift` picks the palette. The app also watches the wallpaper store to catch changes made in System Settings and your wallpaper folders for new images. |
 | `tools/make-icon.swift` | Draws the app icon with CoreGraphics. `tools/make-icon.sh` turns the drawing into `AppIcon.icns`. |
-| `tests/` | Logic tests for the schedule, shuffle and history, shortcuts, favorites and search, displays, the update check, the palette preview, the accent choice, light and dark mode, btop, Neovim, VS Code and lazygit, the palette, the wallpaper store, terminal config edits, palette style, trash, collage layouts, thumbnails, folder scanning, file watching and installing. Run them with `./build.sh test`. |
+| `tests/` | Logic tests for the schedule, shuffle and history, shortcuts, favorites and search, displays, the update check, the palette preview, the accent choice, light and dark mode, btop, Neovim, VS Code and lazygit, duplicate images, templates, the palette, the wallpaper store, terminal config edits, palette style, trash, collage layouts, thumbnails, folder scanning, file watching and installing. Run them with `./build.sh test`. |
 
 `NSWorkspace.setDesktopImageURL` only changes the wallpaper of the current Space. To cover every Space, Fandeck writes the same entry that the "Show on all Spaces" option in System Settings writes, in `~/Library/Application Support/com.apple.wallpaper/Store/Index.plist`. It then restarts `WallpaperAgent` to load the change.
 
