@@ -33,6 +33,8 @@ enum Engine {
 
         let (hexes, light) = try colors(of: wallpaper, theme: theme)
         try PaletteFiles.write(hexes, wallpaper: wallpaper.path, to: walCache)
+        Lazygit.update(hexes)
+        VSCode.update(hexes)
         try theme.rawValue.write(to: themeFile, atomically: true, encoding: .utf8)
 
         guard let palette = Palette.load() else { throw Tools.Failure("The palette could not be read") }

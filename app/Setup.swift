@@ -62,6 +62,10 @@ final class SetupModel: ObservableObject {
     @Published var btopLinked = false
     @Published var nvimFound = false
     @Published var nvimLinked = false
+    @Published var lazygitFound = false
+    @Published var lazygitLinked = false
+    @Published var codeFound = false
+    @Published var codeLinked = false
     @Published var hasPalette = false
     @Published var loginStatus = SMAppService.mainApp.status
     @Published var running: String?
@@ -100,6 +104,10 @@ final class SetupModel: ObservableObject {
         let lua = NvimColors.conf.pathExtension == "lua"
         nvimLinked = Self.links(nvim, to: NvimColors.line(lua: lua), comment: lua ? "--" : "\"")
         nvimFound = nvimLinked || Tools.find("nvim") != nil
+        lazygitLinked = Lazygit.isLinked((try? String(contentsOf: Lazygit.conf, encoding: .utf8)) ?? "")
+        lazygitFound = lazygitLinked || Tools.find("lazygit") != nil
+        codeLinked = VSCode.isLinked((try? String(contentsOf: VSCode.settings, encoding: .utf8)) ?? "")
+        codeFound = codeLinked || VSCode.command != nil
         hasPalette = FileManager.default.fileExists(atPath: walCache.appendingPathComponent("colors.json").path)
         loginStatus = SMAppService.mainApp.status
     }
@@ -251,6 +259,12 @@ struct SetupView: View {
                 integration("Neovim", found: setup.nvimFound, linked: setup.nvimLinked, connected: "Neovim uses the fandeck color scheme",
                             offer: "Adds a color scheme, a line at the end of \(NvimColors.conf.lastPathComponent) and keeps a backup",
                             connect: setup.linkNvim, disconnect: setup.unlinkNvim)
+                integration("VS Code", found: setup.codeFound, linked: setup.codeLinked, connected: "VS Code uses the Fandeck theme",
+                            offer: "Installs a theme extension, selects it in settings.json and keeps a backup",
+                            connect: setup.linkCode, disconnect: setup.unlinkCode)
+                integration("lazygit", found: setup.lazygitFound, linked: setup.lazygitLinked, connected: "lazygit's config.yml has the palette's colors",
+                            offer: "Adds a theme line to config.yml and keeps a backup",
+                            connect: setup.linkLazygit, disconnect: setup.unlinkLazygit)
                 SetupRow(state: .ok, title: "macOS accent color", detail: accentDetail) { EmptyView() }
             }
 
@@ -312,9 +326,9 @@ struct SetupView: View {
                              connect: @escaping () -> Void, disconnect: @escaping () -> Void) -> some View {
         SetupRow(state: linked ? .ok : found ? .missing : .optional, title: name, detail: linked ? connected : found ? offer : "\(name) not found") {
             if linked {
-                Button("Disconnect", action: disconnect).help("Undoes the change in the config and keeps a backup")
+                actionButton("Disconnect", id: name, action: disconnect).help("Undoes the change in the config and keeps a backup")
             } else if found {
-                Button("Connect", action: connect)
+                actionButton("Connect", id: name, action: connect)
             }
         }
     }
