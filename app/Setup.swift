@@ -64,6 +64,9 @@ final class SetupModel: ObservableObject {
     @Published var log = ""
 
     static let kittyConf = home.appendingPathComponent(".config/kitty/kitty.conf")
+    /// What the line that loads the palette contains, also when it was added by hand
+    nonisolated static let kittyMarker = "colors-kitty.conf"
+    nonisolated static let ghosttyMarker = ".cache/wal/ghostty.conf"
     static let ghosttyColors = walCache.appendingPathComponent("ghostty.conf")
 
     /// Ghostty reads any of these; edit the one that exists, or start the XDG one that every version reads
@@ -79,11 +82,11 @@ final class SetupModel: ObservableObject {
 
     func refresh() {
         let conf = (try? String(contentsOf: Self.kittyConf, encoding: .utf8)) ?? ""
-        kittyLinked = conf.contains("colors-kitty.conf")
+        kittyLinked = Self.links(conf, to: Self.kittyMarker)
         kittyFound = kittyLinked || FileManager.default.fileExists(atPath: "/Applications/kitty.app")
             || Tools.find("kitty") != nil || FileManager.default.fileExists(atPath: Self.kittyConf.path)
         let ghostty = (try? String(contentsOf: Self.ghosttyConf, encoding: .utf8)) ?? ""
-        ghosttyLinked = ghostty.contains(Self.ghosttyColors.path)
+        ghosttyLinked = Self.links(ghostty, to: Self.ghosttyMarker)
         ghosttyFound = ghosttyLinked || FileManager.default.fileExists(atPath: "/Applications/Ghostty.app")
             || Tools.find("ghostty") != nil || FileManager.default.fileExists(atPath: Self.ghosttyConf.path)
         hasPalette = FileManager.default.fileExists(atPath: walCache.appendingPathComponent("colors.json").path)
@@ -115,16 +118,50 @@ final class SetupModel: ObservableObject {
         addToConfig(Self.ghosttyConf, "config-file = ?\(Self.ghosttyColors.path)", atTop: false)
     }
 
+    private nonisolated static let comment = "# Fandeck: colors generated from the wallpaper"
+
+    /// Lines that are commented out don't count
+    private nonisolated static func loads(_ line: String, _ marker: String) -> Bool {
+        line.contains(marker) && !line.trimmingCharacters(in: .whitespaces).hasPrefix("#")
+    }
+
+    nonisolated static func links(_ text: String, to marker: String) -> Bool {
+        text.components(separatedBy: "\n").contains { loads($0, marker) }
+    }
+
+    /// The config text without the lines that load the palette, Fandeck's comment and the blank line that came with them
+    nonisolated static func removing(_ marker: String, from text: String) -> String {
+        var lines = text.components(separatedBy: "\n")
+        while let i = lines.firstIndex(where: { loads($0, marker) }) {
+            let start = i > 0 && lines[i - 1] == comment ? i - 1 : i
+            lines.removeSubrange(start...i)
+            if start < lines.count, lines[start].isEmpty, start == 0 || lines[start - 1].isEmpty { lines.remove(at: start) }
+        }
+        return lines.joined(separator: "\n")
+    }
+
     /// The config text with Fandeck's commented line added, separated from the rest by a blank line
     nonisolated static func adding(_ line: String, to old: String, atTop: Bool) -> String {
-        let block = "# Fandeck: colors generated from the wallpaper\n\(line)\n"
+        let block = "\(comment)\n\(line)\n"
         if atTop { return block + "\n" + old }
         let gap = old.isEmpty || old.hasSuffix("\n\n") ? "" : old.hasSuffix("\n") ? "\n" : "\n\n"
         return old + gap + block
     }
 
-    /// Adds Fandeck's line to a terminal config and keeps a backup of the old file
+    func unlinkKitty() {
+        edit(Self.kittyConf, note: "Restart kitty to get your own colors back.") { Self.removing(Self.kittyMarker, from: $0) }
+    }
+
+    func unlinkGhostty() {
+        edit(Self.ghosttyConf, note: "Restart Ghostty to get your own colors back.") { Self.removing(Self.ghosttyMarker, from: $0) }
+    }
+
     private func addToConfig(_ conf: URL, _ line: String, atTop: Bool) {
+        edit(conf) { Self.adding(line, to: $0, atTop: atTop) }
+    }
+
+    /// Changes a terminal config and keeps a backup of the old file
+    private func edit(_ conf: URL, note: String = "", _ change: (String) -> String) {
         let name = conf.lastPathComponent
         do {
             let fm = FileManager.default
@@ -137,8 +174,9 @@ final class SetupModel: ObservableObject {
                 try fm.copyItem(at: conf, to: backup)
             }
             // Not atomic, so a dotfiles symlink stays a symlink
-            try Self.adding(line, to: old, atTop: atTop).write(to: conf, atomically: false, encoding: .utf8)
+            try change(old).write(to: conf, atomically: false, encoding: .utf8)
             log = "Updated \(conf.tildePath)." + (old.isEmpty ? "" : " The old file is saved as \(name).fandeck-backup.")
+                + (note.isEmpty ? "" : " \(note)")
         } catch {
             log = "Could not write \(name): \(error.localizedDescription)"
         }
@@ -194,13 +232,21 @@ struct SetupView: View {
                          detail: setup.kittyLinked ? "kitty.conf includes the palette"
                             : setup.kittyFound ? "Adds an include line to the top of kitty.conf and keeps a backup"
                             : "kitty not found") {
-                    if setup.kittyFound && !setup.kittyLinked { Button("Connect") { setup.linkKitty() } }
+                    if setup.kittyLinked {
+                        Button("Disconnect") { setup.unlinkKitty() }.help("Removes the include line from kitty.conf and keeps a backup")
+                    } else if setup.kittyFound {
+                        Button("Connect") { setup.linkKitty() }
+                    }
                 }
                 SetupRow(state: setup.ghosttyLinked ? .ok : setup.ghosttyFound ? .missing : .optional, title: "Ghostty",
                          detail: setup.ghosttyLinked ? "Ghostty config loads the palette"
                             : setup.ghosttyFound ? "Adds a config-file line to the Ghostty config and keeps a backup"
                             : "Ghostty not found") {
-                    if setup.ghosttyFound && !setup.ghosttyLinked { Button("Connect") { setup.linkGhostty() } }
+                    if setup.ghosttyLinked {
+                        Button("Disconnect") { setup.unlinkGhostty() }.help("Removes the config-file line from the Ghostty config and keeps a backup")
+                    } else if setup.ghosttyFound {
+                        Button("Connect") { setup.linkGhostty() }
+                    }
                 }
                 SetupRow(state: .ok, title: "macOS accent color", detail: accentDetail) { EmptyView() }
             }
