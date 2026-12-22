@@ -295,8 +295,8 @@ struct SetupView: View {
             }
 
             Section {
-                shortcutRow("Shuffle wallpaper", "shuffle", $model.shuffleShortcut)
-                shortcutRow("Previous wallpaper", "previous", $model.previousShortcut)
+                shortcutRow("Shuffle wallpaper", "shuffle", $model.shuffleShortcut, standard: .shuffle)
+                shortcutRow("Previous wallpaper", "previous", $model.previousShortcut, standard: .previous)
             } header: {
                 Text("Keyboard shortcuts")
             } footer: {
@@ -360,11 +360,11 @@ struct SetupView: View {
         return "Currently \(name), the system color closest to the wallpaper"
     }
 
-    private func shortcutRow(_ title: String, _ id: String, _ shortcut: Binding<Shortcut?>) -> some View {
+    private func shortcutRow(_ title: String, _ id: String, _ shortcut: Binding<Shortcut?>, standard: Shortcut) -> some View {
         let taken = model.takenShortcuts.contains(id)
         return SetupRow(state: shortcut.wrappedValue == nil ? .optional : taken ? .missing : .ok, title: title,
                         detail: shortcut.wrappedValue == nil ? "Off" : taken ? "Already used by macOS or another app, pick another" : "On") {
-            ShortcutRecorder(shortcut: shortcut)
+            ShortcutRecorder(shortcut: shortcut, standard: standard)
         }
     }
 

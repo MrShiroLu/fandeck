@@ -120,11 +120,18 @@ extension AppModel {
 struct ShortcutRecorder: View {
     @EnvironmentObject var model: AppModel
     @Binding var shortcut: Shortcut?
+    let standard: Shortcut
     @State private var recording = false
     @State private var monitor: Any?
 
     var body: some View {
         HStack(spacing: 6) {
+            if shortcut != standard && !recording {
+                Button("Reset") { shortcut = standard }
+                    .controlSize(.small)
+                    .help("Go back to \(standard.display)")
+                    .accessibilityLabel("Reset to \(standard.display)")
+            }
             Button { recording ? stop() : start() } label: {
                 Text(recording ? "Press keys…" : shortcut?.display ?? "Record Shortcut")
                     .monospacedDigit()
