@@ -106,7 +106,7 @@ extension AppModel {
         trashItems.removeAll { ids.contains($0.id) }
     }
 
-    /// Run at launch: images trashed more than 30 days ago are deleted, as the Trash window says
+    /// Run at launch and on every timer tick: images trashed more than 30 days ago are deleted, as the Trash window says
     func purgeTrash() {
         deleteForever(Self.trashStore.expired(trashItems), ask: false)
     }

@@ -251,6 +251,7 @@ final class AppModel: ObservableObject {
 
     /// Schedule rules go first: when both are due, the rule wins and the shuffle countdown restarts
     private func tick() {
+        purgeTrash()
         checkSchedule()
         checkShuffle()
     }
