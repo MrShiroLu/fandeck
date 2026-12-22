@@ -268,6 +268,8 @@ struct SetupView: View {
                 SetupRow(state: .ok, title: "macOS accent color", detail: accentDetail) { EmptyView() }
             }
 
+            TemplatesSection()
+
             Section("App") {
                 SetupRow(state: setup.inApplications ? .ok : .missing, title: "Applications folder",
                          detail: setup.inApplications ? "/Applications/Fandeck.app"

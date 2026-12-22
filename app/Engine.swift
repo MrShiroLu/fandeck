@@ -38,10 +38,12 @@ enum Engine {
         try theme.rawValue.write(to: themeFile, atomically: true, encoding: .utf8)
 
         guard let palette = Palette.load() else { throw Tools.Failure("The palette could not be read") }
+        let failed = Templates.write(palette).filter { $0.error != nil }
         let accent = Accent.nearest(to: palette.accent)
         try Accent.apply(accent, highlight: palette.accent)
         reloadTerminals()
         return "Matched the colors, accent: \(Accent.names[accent] ?? "")" + (light ? ", light palette" : "")
+            + (failed.isEmpty ? "" : ". Template not written: " + failed.map { "\($0.name), \($0.error ?? "")" }.joined(separator: "; "))
     }
 
     /// The palette of an image. The gallery preview uses it too, so it shows exactly what applying gives.

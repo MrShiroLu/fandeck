@@ -35,10 +35,13 @@ extension AppModel {
         AccentChoice.save(palette.chosenAccent, for: wallpaper)
         self.palette = palette
         busy = true
-        let color = palette.accent, accent = Accent.nearest(to: color)
+        let chosen = palette, color = palette.accent, accent = Accent.nearest(to: color)
         Task {
             do {
-                try await Task.detached { try Accent.apply(accent, highlight: color) }.value
+                try await Task.detached {
+                    Templates.write(chosen)
+                    try Accent.apply(accent, highlight: color)
+                }.value
                 status = "Accent: \(Accent.names[accent] ?? "")"
             } catch {
                 status = "Error: \(error.localizedDescription)"
