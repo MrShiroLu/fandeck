@@ -119,9 +119,12 @@ enum Tools {
         let pipe = Pipe()
         p.standardOutput = pipe
         p.standardError = pipe
+        // waitUntilExit takes about 65 ms longer on the main thread, even for a command that ends at once
+        let ended = DispatchSemaphore(value: 0)
+        p.terminationHandler = { _ in ended.signal() }
         try p.run()
         let data = pipe.fileHandleForReading.readDataToEndOfFile()
-        p.waitUntilExit()
+        ended.wait()
         return (p.terminationStatus, String(decoding: data, as: UTF8.self).trimmingCharacters(in: .whitespacesAndNewlines))
     }
 }
