@@ -16,7 +16,15 @@ final class AppModel: ObservableObject {
     @Published var palette = Palette.load()
     @Published var wallpapers: [URL] = []
     @Published var scanning = false
-    @Published var busy = false
+    @Published var busy = false {
+        didSet {
+            guard !busy, refreshWaiting else { return }
+            refreshWaiting = false
+            refreshColors()
+        }
+    }
+    /// The colors were asked for while something else was under way, for example by a new palette style
+    private var refreshWaiting = false
     @Published var status = ""
     @Published var collage = CollageDraft()
     @Published var trashItems: [TrashItem] { didSet { try? Self.trashStore.save(trashItems) } }
@@ -250,7 +258,11 @@ final class AppModel: ObservableObject {
 
     /// Regenerate colors without touching the wallpaper
     func refreshColors() {
-        guard !busy, let wallpaper = Self.mainWallpaper else { return }
+        guard !busy else {
+            refreshWaiting = true
+            return
+        }
+        guard let wallpaper = Self.mainWallpaper else { return }
         busy = true
         Task {
             do { status = try await Engine.run(wallpaper) } catch { status = "Error: \(error.localizedDescription)" }
