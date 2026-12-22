@@ -30,7 +30,8 @@ struct Thumbnail: View {
         // The frame comes from outside; the image must not drive layout, it is clipped into the box
         Rectangle().fill(.black.opacity(0.25))
             .overlay {
-                if let image { Image(decorative: image, scale: 1).resizable().scaledToFill() }
+                // A cell that comes back has let go of its image, but the cache often still has it
+                if let image = image ?? ImageLoader.cached(url, maxPixel: Self.pixels(size)) { Image(decorative: image, scale: 1).resizable().scaledToFill() }
             }
             .clipped()
         .task(id: [url.path, version]) {
@@ -43,6 +44,8 @@ struct Thumbnail: View {
             // Cancelled when the cell leaves the screen, so its decode never starts
             if let loaded = await ImageLoader.thumbnail(url, maxPixel: pixels), !Task.isCancelled { image = loaded }
         }
+        // The grid keeps the state of every cell it has shown, which would hold on to all images
+        .onDisappear { image = nil }
     }
 }
 

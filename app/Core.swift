@@ -210,7 +210,8 @@ final class FolderWatcher {
 enum ImageLoader {
     private static let memory: NSCache<NSString, CGImage> = {
         let cache = NSCache<NSString, CGImage>()
-        cache.totalCostLimit = 200 << 20 // bytes; a gallery thumbnail is about 0.6 MB
+        // Bytes; a gallery thumbnail is about 0.6 MB, and Core Animation keeps a second copy of the ones it has drawn
+        cache.totalCostLimit = 24 << 20
         return cache
     }()
 
@@ -249,6 +250,9 @@ enum ImageLoader {
         guard let image = CGImageSourceCreateThumbnailAtIndex(source, 0, options as CFDictionary) else { return nil }
         return displayReady(image)
     }
+
+    /// For when no window shows them; the disk cache brings them back quickly
+    static func emptyMemory() { memory.removeAllObjects() }
 
     /// Already loaded thumbnail, cheap enough to call while building a view
     static func cached(_ url: URL, maxPixel: CGFloat) -> CGImage? {
