@@ -140,6 +140,32 @@ extension Tests {
         check(modes.dark == "/w/a.png" && modes.light == nil && modes[dark: false] == nil, "each mode keeps its own wallpaper")
     }
 
+    static func integrations() {
+        let old = "#? Config file for btop\n\ncolor_theme = \"Default\"\ntheme_background = true\n"
+        let new = BtopTheme.setting("fandeck", in: old)
+        check(BtopTheme.current(in: old) == "Default" && BtopTheme.current(in: new) == "fandeck", "btop's theme is read and set")
+        check(BtopTheme.setting("Default", in: new) == old, "the rest of btop.conf stays as it is")
+        check(BtopTheme.setting("fandeck", in: "") == "color_theme = \"fandeck\"\n" && BtopTheme.current(in: "vim_keys = true") == nil, "a btop.conf without a theme gets one")
+        for (version, expected) in [("btop version: \u{1B}[1m1.4.8\u{1B}[0m", true), ("btop version: 1.3.1", true), ("btop version: 1.3.0", false), ("", false)] {
+            check(BtopTheme.handlesReloadSignal(version) == expected, "\"\(version.filter { $0.isASCII && $0 != "\u{1B}" })\" \(expected ? "gets" : "does not get") the reload signal")
+        }
+
+        for (lua, comment) in [(true, "--"), (false, "\"")] {
+            let line = NvimColors.line(lua: lua), config = "a = 1\n"
+            let linked = SetupModel.adding(line, to: config, atTop: false, comment: comment)
+            check(linked.hasSuffix("\(comment) Fandeck: colors generated from the wallpaper\n\(line)\n") && SetupModel.links(linked, to: line, comment: comment),
+                  "\(lua ? "init.lua" : "init.vim") gets a line with a comment of its own language")
+            check(SetupModel.removing(line, from: linked, comment: comment) == config && !SetupModel.links("\(comment) \(line)", to: line, comment: comment),
+                  "\(lua ? "init.lua" : "init.vim") goes back to what it was")
+        }
+
+        let hexes = PaletteBuilder.hexes(from: stripes(["#C0392B", "#27AE60", "#2980B9"]), light: false)!
+        let files = Dictionary(uniqueKeysWithValues: try! PaletteFiles.files(hexes, wallpaper: "/w/a.png").map { ($0.name, $0.text) })
+        check(files["btop.theme"]!.contains("theme[main_bg]=\"\(hexes[0])\"\n") && files["nvim.lua"]!.contains("  bg = \"\(hexes[0])\",\n"), "btop and Neovim get the palette's background")
+        check(files["nvim.lua"]!.contains("background = \"dark\"") && NvimColors.text(hexes, light: true).contains("background = \"light\""), "Neovim knows a light palette from a dark one")
+        check(mix("#000000", "#FFFFFF", 0.2) == "#333333" && mix("#102030", "#405060", 0) == "#102030", "colors are mixed by share")
+    }
+
     static func engine() {
         check(Accent.nearest(to: Color(hex: "#FF0010")!) == 0 && Accent.nearest(to: Color(hex: "#0080FF")!) == 4
               && Accent.nearest(to: Color(hex: "#808080")!) == Accent.graphite, "accents match the closest system color")
