@@ -136,6 +136,8 @@ def main():
     if not wallpaper or not os.path.isfile(wallpaper):
         print(f"wallpaper file not found: {wallpaper!r}")
         return 1
+    # The wallpaper store and the cache check need a full path
+    wallpaper = os.path.abspath(wallpaper)
 
     # If two runs start at once, the second waits here and then exits via the cache check
     WAL_CACHE.mkdir(parents=True, exist_ok=True)
