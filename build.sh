@@ -8,6 +8,7 @@ if [ "$1" = "test" ]; then
     mkdir -p build
     swiftc -swift-version 5 -parse-as-library -target "$(uname -m)-apple-macos14" \
         $(ls app/*.swift | grep -v FandeckApp.swift) tests/*.swift -o build/tests
+    python3 tests/test_fandeck.py
     exec build/tests build/test-output
 fi
 
