@@ -33,6 +33,17 @@ final class AppModel: ObservableObject {
             refreshColors()
         }
     }
+    /// Whether macOS is in dark mode
+    @Published var systemIsDark = Appearance.isDark
+    @Published var modeWallpapers = ModeWallpapers.load() {
+        didSet {
+            guard modeWallpapers != oldValue else { return }
+            modeWallpapers.save()
+            let dark = Appearance.isDark
+            // Only when this mode's image is new, so changing the other one leaves the wallpaper alone
+            if modeWallpapers.enabled, !oldValue.enabled || modeWallpapers[dark: dark] != oldValue[dark: dark] { applyModeImage() }
+        }
+    }
     @Published var followSystem: Bool {
         didSet {
             UserDefaults.standard.set(followSystem, forKey: "followSystem")
@@ -142,6 +153,7 @@ final class AppModel: ObservableObject {
         startTimer()
         registerShortcuts()
         watchDisplays()
+        watchAppearance()
         restorePins()
         if savedSchedule == nil { status = "The schedule file could not be read. It was kept in \(supportDir.tildePath)." }
     }
@@ -286,10 +298,11 @@ final class AppModel: ObservableObject {
         DispatchQueue.main.async { self.tick() }
     }
 
-    /// Schedule rules go first: when both are due, the rule wins and the shuffle countdown restarts
+    /// Schedule rules go before the shuffle: when both are due, the rule wins and the shuffle countdown restarts
     private func tick() {
         purgeTrash()
         checkUpdatesIfDue()
+        checkAppearance()
         checkSchedule()
         checkShuffle()
     }

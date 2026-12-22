@@ -313,7 +313,7 @@ struct GalleryCell: View {
             Thumbnail(url: url)
                 .frame(height: 96)
                 .overlay(alignment: .bottom) {
-                    if hovered && model.choosingChangesColors { PalettePreviewStrip(url: url, theme: model.theme) }
+                    if hovered && model.choosingChangesColors { PalettePreviewStrip(url: url, theme: model.currentTheme) }
                 }
                 .clipShape(RoundedRectangle(cornerRadius: 6))
                 .overlay(RoundedRectangle(cornerRadius: 6).strokeBorder(selected ? model.accent : .clear, lineWidth: 2))

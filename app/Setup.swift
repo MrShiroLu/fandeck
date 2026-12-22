@@ -262,6 +262,7 @@ struct SetupView: View {
     private var themeDetail: String {
         switch model.theme {
         case .auto: "Light colors for bright wallpapers, dark colors for the rest"
+        case .system: "Follows light and dark mode of macOS, now \(model.systemIsDark ? "dark" : "light")"
         case .dark: "Dark backgrounds in kitty, Ghostty and this window"
         case .light: "Light backgrounds in kitty, Ghostty and this window"
         }

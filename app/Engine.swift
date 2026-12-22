@@ -5,7 +5,8 @@ import SwiftUI
 enum Engine {
     /// Returns a line for the status, or an empty string when the colors already matched
     static func run(_ wallpaper: URL, setWallpaper: Bool = false, force: Bool = true) async throws -> String {
-        let theme = UserDefaults.standard.string(forKey: "theme").flatMap(PaletteTheme.init) ?? .dark
+        let theme = (UserDefaults.standard.string(forKey: "theme").flatMap(PaletteTheme.init) ?? .dark)
+            .resolved(dark: Appearance.isDark)
         return try await Task.detached { try match(wallpaper, setWallpaper, force, theme) }.value
     }
 

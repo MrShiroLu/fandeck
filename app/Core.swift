@@ -82,10 +82,13 @@ struct Palette {
 }
 
 enum PaletteTheme: String, CaseIterable, Identifiable {
-    case auto, dark, light
+    case auto, system, dark, light
 
     var id: Self { self }
     var label: String { rawValue.capitalized }
+
+    /// System becomes the light or dark style that macOS has now
+    func resolved(dark isDark: Bool) -> PaletteTheme { self == .system ? (isDark ? .dark : .light) : self }
 }
 
 // MARK: - External commands
