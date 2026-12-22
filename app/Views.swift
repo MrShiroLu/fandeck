@@ -129,6 +129,7 @@ struct ContentView: View {
             .fixedSize()
             .frame(maxWidth: .infinity)
             .frame(height: 32)
+            .overlay(alignment: .trailing) { UpdateButton().padding(.trailing, 24) }
             .padding(.top, 2)
 
             Group {
@@ -383,6 +384,9 @@ struct MenuBarContent: View {
             Toggle(isOn: $model.scheduleEnabled) { Label("Schedule", systemImage: "clock") }
                 .toggleStyle(.switch).controlSize(.small).padding(.horizontal, 6)
             Divider()
+            if let update = model.update {
+                row("Get Fandeck \(update)", "arrow.down.circle") { NSWorkspace.shared.open(Updates.page) }
+            }
             row("Open Fandeck", "macwindow") { openMain() }
             row("Quit", "power") { NSApp.terminate(nil) }
         }

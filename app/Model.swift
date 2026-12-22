@@ -39,6 +39,19 @@ final class AppModel: ObservableObject {
             updateWatcher()
         }
     }
+    /// Whether to look for a newer version once a day
+    @Published var updateChecks: Bool {
+        didSet {
+            UserDefaults.standard.set(updateChecks, forKey: "updateChecks")
+            if updateChecks { checkUpdates() } else { update = nil }
+        }
+    }
+    /// The newer version, nil when this one is the latest
+    @Published var update: String?
+    /// How the last check went, nil before the first one
+    @Published var updateStatus: String?
+    @Published var checkingUpdates = false
+    var nextUpdateCheck = Date.distantPast
     @Published var rules: [ScheduleRule] { didSet { saveSchedule() } }
     @Published var scheduleEnabled: Bool {
         didSet {
@@ -104,6 +117,7 @@ final class AppModel: ObservableObject {
         let savedFolders = (UserDefaults.standard.stringArray(forKey: "folders") ?? [defaultLibrary.path]).map { URL(fileURLWithPath: $0) }
         folders = savedFolders
         followSystem = UserDefaults.standard.object(forKey: "followSystem") as? Bool ?? true
+        updateChecks = UserDefaults.standard.object(forKey: "updateChecks") as? Bool ?? true
         trashItems = Self.trashStore.load(fallback: savedFolders.first ?? defaultLibrary)
         theme = UserDefaults.standard.string(forKey: "theme").flatMap(PaletteTheme.init) ?? .dark
         let savedSchedule = ScheduleState.load()
@@ -275,6 +289,7 @@ final class AppModel: ObservableObject {
     /// Schedule rules go first: when both are due, the rule wins and the shuffle countdown restarts
     private func tick() {
         purgeTrash()
+        checkUpdatesIfDue()
         checkSchedule()
         checkShuffle()
     }

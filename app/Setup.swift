@@ -225,6 +225,7 @@ struct SetupView: View {
                          detail: "Re-match colors when the wallpaper is changed outside the app") {
                     Toggle("", isOn: $model.followSystem).labelsHidden().toggleStyle(.switch)
                 }
+                UpdateRow()
             }
 
             Section {
