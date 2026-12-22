@@ -44,6 +44,7 @@ struct Tests {
         collageLayouts()
         files(in: dir)
         trash(in: dir.deletingLastPathComponent().appendingPathComponent("test-trash"))
+        safety(in: dir.deletingLastPathComponent().appendingPathComponent("test-safety"))
 
         print(failures == 0 ? "\nAll tests passed" : "\n\(failures) failed")
         exit(failures == 0 ? 0 : 1)
@@ -90,6 +91,9 @@ struct Tests {
         for u in urls + urls + urls { h = Shuffle.appending(u, to: h) }
         check(h.count == Shuffle.historyLimit && h.last == urls[11], "history keeps the newest \(Shuffle.historyLimit) entries")
         check(Shuffle.appending(urls[11], to: h) == h, "the same wallpaper twice in a row is stored once")
+        let (a, b, c) = (urls[0], urls[1], urls[2])
+        check(Shuffle.recent([c, a, b, a, b, a]) == [b, c], "recent list shows each image once, without the current one")
+        check(Shuffle.recent([]).isEmpty, "no history, no recent list")
         check(Shuffle.label(60) == "hour" && Shuffle.label(1440) == "day", "interval labels read as \"every hour\", \"every day\"")
     }
 
@@ -183,6 +187,70 @@ struct Tests {
         let old = TrashItem(original: "/b.png", stored: "b.png", deleted: now.addingTimeInterval(-31 * 86400))
         check(store.expired([fresh, old], now: now) == [old], "only items older than 30 days expire")
         check(store.daysLeft(fresh, now: now) == 1, "an item trashed 29 days ago has 1 day left")
+    }
+
+    /// Damaged files, repeated imports and failed installs must not lose or pile up anything
+    static func safety(in root: URL) {
+        let fm = FileManager.default
+        try? fm.removeItem(at: root)
+        try! fm.createDirectory(at: root, withIntermediateDirectories: true)
+        func names(_ dir: URL) -> [String] { ((try? fm.contentsOfDirectory(atPath: dir.path)) ?? []).sorted() }
+
+        // Trash with a damaged index
+        let library = root.appendingPathComponent("Library")
+        let image = root.appendingPathComponent("lost.png")
+        writeImage(image, width: 64, height: 40, gray: 0.3)
+        let store = TrashStore(directory: root.appendingPathComponent("Trash"))
+        let item = try! store.trash(image)
+        try! "[{broken".write(to: store.directory.appendingPathComponent("index.json"), atomically: true, encoding: .utf8)
+        let found = store.load(fallback: library)
+        check(found.map(\.stored) == [item.stored] && found.first?.original == library.appendingPathComponent("lost.png").path,
+              "a damaged trash index still lists the images in the folder")
+        check(names(store.directory).contains { $0.hasPrefix("index.json.unreadable-") }, "the damaged index is kept")
+        check(store.load(fallback: library) == found, "recovered images keep their date on the next launch")
+
+        // Schedule file
+        let schedule = root.appendingPathComponent("schedule.json")
+        check(ScheduleState.load(from: schedule)?.rules.isEmpty == true, "no schedule file means no rules")
+        try! "{broken".write(to: schedule, atomically: true, encoding: .utf8)
+        check(ScheduleState.load(from: schedule) == nil && names(root).contains { $0.hasPrefix("schedule.json.unreadable-") },
+              "a damaged schedule file is reported and kept")
+
+        // Importing
+        let outside = root.appendingPathComponent("rule.png")
+        writeImage(outside, width: 64, height: 40, gray: 0.1)
+        let imports = (0..<3).map { _ in try! AppModel.copyImage(outside, to: library) }
+        check(Set(imports).count == 1 && names(library) == ["rule.png"], "importing the same image again reuses the copy")
+        writeImage(outside, width: 64, height: 40, gray: 0.9)
+        check(try! AppModel.copyImage(outside, to: library).lastPathComponent == "rule-2.png", "a different image with the same name gets a new name")
+
+        // Installing
+        let target = root.appendingPathComponent("Apps/Fandeck.app"), source = root.appendingPathComponent("New.app")
+        for (dir, text) in [(target, "old"), (source, "new")] {
+            try! fm.createDirectory(at: dir, withIntermediateDirectories: true)
+            try! text.write(to: dir.appendingPathComponent("version"), atomically: true, encoding: .utf8)
+        }
+        func installed() -> String? { try? String(contentsOf: target.appendingPathComponent("version"), encoding: .utf8) }
+        check((try? Installer.replace(target, with: root.appendingPathComponent("missing.app"))) == nil && installed() == "old",
+              "a failed install leaves the old app in place")
+        try! Installer.replace(target, with: source)
+        check(installed() == "new" && names(target.deletingLastPathComponent()) == ["Fandeck.app"], "installing replaces the old app")
+        try! fm.removeItem(at: target)
+        try! Installer.replace(target, with: source)
+        check(installed() == "new", "installing works when there is no old app")
+
+        // Thumbnails of edited images, and the disk cache
+        ImageLoader.diskDirectory = root.appendingPathComponent("Thumbnails")
+        let first = ImageLoader.thumbnail(outside, maxPixel: 64)
+        writeImage(outside, width: 64, height: 40, gray: 0.5)
+        check(ImageLoader.cached(outside, maxPixel: 64) == nil && ImageLoader.thumbnail(outside, maxPixel: 64) !== first,
+              "an edited image gets a new thumbnail")
+        let cached = names(ImageLoader.diskDirectory)
+        ImageLoader.prune(keeping: [])
+        check(cached.count == 2 && names(ImageLoader.diskDirectory) == cached, "recent thumbnails stay in the disk cache")
+        ImageLoader.prune(keeping: [cached[0]], now: Date().addingTimeInterval(31 * 86400))
+        check(names(ImageLoader.diskDirectory) == [cached[0]], "old thumbnails are deleted unless they are in use")
+        check(URL(fileURLWithPath: "/a.TIF").isImage, ".tif files count as images")
     }
 
     static func collageLayouts() {
