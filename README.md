@@ -23,7 +23,7 @@ The name comes from the fan decks painters use to pick paint colors.
 - Timed shuffle: pick a random image every 15 minutes, every hour or up to once a day. It can stick to your favorites. It skips the images shown recently, and choosing a wallpaper yourself restarts the countdown.
 - Palette: the colors come from the image and are adjusted until they read well as terminal text. There is nothing else to install.
 - Palette preview: point at an image in the gallery to see the colors it would give before you apply it. The dot marks the accent color.
-- Accent color: Fandeck uses the most vivid color of the palette for the macOS accent. Click another one under the palette to use that instead. The choice is remembered for each image, and Auto undoes it.
+- Accent color: Fandeck uses the most vivid color of the palette for the macOS accent. Click another one under the palette to use that instead. The text cursor in kitty and Ghostty has the accent color too. The choice is remembered for each image, and Auto undoes it.
 - Palette style: dark, light, system, which follows the light and dark mode of macOS, or auto, which uses light colors for bright wallpapers. kitty, Ghostty and the app window follow it.
 - System Settings sync: if you change the wallpaper in System Settings, Fandeck updates the colors to match.
 - Keyboard shortcuts: ⌃⌥⌘N shuffles and ⌃⌥⌘P goes back, from any app. You can change or turn them off on the Setup page.
@@ -137,9 +137,9 @@ The first line says where the result goes, in a comment of the file's own format
 
 | Placeholder | Value |
 | --- | --- |
-| `{{background}}`, `{{foreground}}`, `{{cursor}}` | The main colors, as `#RRGGBB` |
+| `{{background}}`, `{{foreground}}` | The main colors, as `#RRGGBB` |
 | `{{color0}}` to `{{color15}}` | The 16 terminal colors |
-| `{{accent}}` | The accent color of the palette |
+| `{{accent}}`, `{{cursor}}` | The accent color of the palette |
 | `{{selection}}`, `{{border}}` | Shades between background and foreground |
 | `{{color4.hex}}` | The color without `#` |
 | `{{color4.rgb}}` | The color as `r, g, b` |
