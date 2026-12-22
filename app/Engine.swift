@@ -19,6 +19,9 @@ enum Engine {
         guard lock >= 0, flock(lock, LOCK_EX) == 0 else { throw Tools.Failure("Could not write to \(walCache.tildePath)") }
         defer { close(lock) }
 
+        // Before the wallpaper changes, so an image that can't be read never ends up on the desktop
+        let picked = setWallpaper ? try colors(of: wallpaper, theme: theme) : nil
+
         if setWallpaper {
             let store = try WallpaperStore.updated(Data(contentsOf: wallpaperIndex), wallpaper: wallpaper, now: Date())
             try store.write(to: wallpaperIndex)
@@ -31,7 +34,7 @@ enum Engine {
         let unchanged = text(walCache.appendingPathComponent("wal")) == wallpaper.path && text(themeFile) == theme.rawValue
         if unchanged && !force { return "" }
 
-        let (hexes, light) = try colors(of: wallpaper, theme: theme)
+        let (hexes, light) = try picked ?? colors(of: wallpaper, theme: theme)
         try PaletteFiles.write(hexes, wallpaper: wallpaper.path, to: walCache)
         Lazygit.update(hexes)
         VSCode.update(hexes)
