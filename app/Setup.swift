@@ -55,7 +55,6 @@ enum Installer {
 @MainActor
 final class SetupModel: ObservableObject {
     @Published var brew: URL?
-    @Published var python: URL?
     @Published var magick: URL?
     @Published var wal: URL?
     @Published var kittyFound = false
@@ -77,14 +76,13 @@ final class SetupModel: ObservableObject {
                           "Library/Application Support/com.mitchellh.ghostty/config"].map(home.appendingPathComponent)
         return candidates.first { FileManager.default.fileExists(atPath: $0.path) } ?? candidates[1]
     }
-    static var isReady: Bool { Tools.find("python3") != nil && Tools.findMagick() != nil && Tools.find("wal") != nil }
+    static var isReady: Bool { PaletteSource.saved == .builtIn || Tools.pywalReady }
     var inApplications: Bool { Installer.inApplications }
 
     init() { refresh() }
 
     func refresh() {
         brew = Tools.find("brew")
-        python = Tools.find("python3")
         magick = Tools.findMagick()
         wal = Tools.find("wal")
         let conf = (try? String(contentsOf: Self.kittyConf, encoding: .utf8)) ?? ""
@@ -117,7 +115,12 @@ final class SetupModel: ObservableObject {
     func generatePalette() {
         running = "palette"
         Task {
-            do { log = try await Tools.runScript(["--force"]) } catch { log = error.localizedDescription }
+            do {
+                guard let wallpaper = AppModel.mainWallpaper else { throw Tools.Failure("macOS did not report a wallpaper") }
+                log = try await Engine.run(wallpaper)
+            } catch {
+                log = error.localizedDescription
+            }
             AppModel.shared.reload()
             running = nil
             refresh()
@@ -189,37 +192,20 @@ struct SetupView: View {
     var body: some View {
         Form {
             Section {
-                SetupRow(state: setup.brew != nil ? .ok : .optional, title: "Homebrew",
-                         detail: setup.brew?.tildePath ?? "Needed to install Python, ImageMagick and pipx") {
-                    if setup.brew == nil { Link("brew.sh", destination: URL(string: "https://brew.sh")!) }
-                }
-                SetupRow(state: setup.python != nil ? .ok : .missing, title: "Python 3",
-                         detail: setup.python?.tildePath ?? "Not found") {
-                    if setup.python == nil {
-                        actionButton("Install", id: "python") { setup.run("python", "brew install python") }
-                            .disabled(setup.brew == nil)
+                SetupRow(state: .none, title: "Colors from", detail: sourceDetail) {
+                    Picker("Colors from", selection: $model.paletteSource) {
+                        ForEach(PaletteSource.allCases) { Text($0.label).tag($0) }
                     }
+                    .pickerStyle(.segmented)
+                    .labelsHidden()
+                    .fixedSize()
+                    .disabled(model.busy)
                 }
-                SetupRow(state: setup.magick != nil ? .ok : .missing, title: "ImageMagick",
-                         detail: setup.magick?.tildePath ?? "pywal uses it to read the image") {
-                    if setup.magick == nil {
-                        actionButton("Install", id: "magick") { setup.run("magick", "brew install imagemagick") }
-                            .disabled(setup.brew == nil)
-                    }
-                }
-                SetupRow(state: setup.wal != nil ? .ok : .missing, title: "pywal16",
-                         detail: setup.wal?.tildePath ?? "Extracts a 16-color palette from the wallpaper") {
-                    if setup.wal == nil {
-                        actionButton("Install", id: "wal") {
-                            setup.run("wal", "command -v pipx >/dev/null || brew install pipx; pipx install pywal16")
-                        }
-                        .disabled(setup.brew == nil && Tools.find("pipx") == nil)
-                    }
-                }
+                if model.paletteSource == .pywal { pywalRows }
                 SetupRow(state: setup.hasPalette ? .ok : .missing, title: "Color palette",
                          detail: setup.hasPalette ? "~/.cache/wal/colors.json" : "Generate the first palette from the current wallpaper") {
                     actionButton(setup.hasPalette ? "Regenerate" : "Generate", id: "palette") { setup.generatePalette() }
-                        .disabled(setup.python == nil || setup.magick == nil || setup.wal == nil)
+                        .disabled(model.paletteSource == .pywal && (setup.magick == nil || setup.wal == nil))
                 }
                 SetupRow(state: .none, title: "Palette style", detail: themeDetail) {
                     Picker("Palette style", selection: $model.theme) {
@@ -231,9 +217,9 @@ struct SetupView: View {
                     .disabled(model.busy)
                 }
             } header: {
-                Text("Requirements")
+                Text("Colors")
             } footer: {
-                Text("Fandeck uses pywal to pull colors out of the wallpaper.").font(.caption).opacity(0.55)
+                Text("The palette is saved in ~/.cache/wal, where other apps that support pywal can read it.").font(.caption).opacity(0.55)
             }
 
             Section("Integrations") {
@@ -305,6 +291,37 @@ struct SetupView: View {
         .onAppear { setup.refresh() }
     }
 
+    private var sourceDetail: String {
+        switch model.paletteSource {
+        case .builtIn: "Picked by Fandeck, nothing else to install"
+        case .pywal: "Picked by pywal16, which also writes color files for more apps"
+        }
+    }
+
+    /// What pywal needs; Homebrew and pipx bring Python along
+    @ViewBuilder private var pywalRows: some View {
+        SetupRow(state: setup.brew != nil ? .ok : .optional, title: "Homebrew",
+                 detail: setup.brew?.tildePath ?? "Needed to install ImageMagick and pipx") {
+            if setup.brew == nil { Link("brew.sh", destination: URL(string: "https://brew.sh")!) }
+        }
+        SetupRow(state: setup.magick != nil ? .ok : .missing, title: "ImageMagick",
+                 detail: setup.magick?.tildePath ?? "pywal uses it to read the image") {
+            if setup.magick == nil {
+                actionButton("Install", id: "magick") { setup.run("magick", "brew install imagemagick") }
+                    .disabled(setup.brew == nil)
+            }
+        }
+        SetupRow(state: setup.wal != nil ? .ok : .missing, title: "pywal16",
+                 detail: setup.wal?.tildePath ?? "Extracts a 16-color palette from the wallpaper") {
+            if setup.wal == nil {
+                actionButton("Install", id: "wal") {
+                    setup.run("wal", "command -v pipx >/dev/null || brew install pipx; pipx install pywal16")
+                }
+                .disabled(setup.brew == nil && Tools.find("pipx") == nil)
+            }
+        }
+    }
+
     private var themeDetail: String {
         switch model.theme {
         case .auto: "Light colors for bright wallpapers, dark colors for the rest"
@@ -323,9 +340,8 @@ struct SetupView: View {
 
     /// Reads the current accent so the row reports a real value
     private var accentDetail: String {
-        let names = [-1: "Graphite", 0: "Red", 1: "Orange", 2: "Yellow", 3: "Green", 4: "Blue", 5: "Purple", 6: "Pink"]
         let value = UserDefaults.standard.object(forKey: "AppleAccentColor") as? Int
-        let name = value.flatMap { names[$0] } ?? "Multicolor"
+        let name = value.flatMap { Accent.names[$0] } ?? "Multicolor"
         return "Currently \(name), the system color closest to the wallpaper"
     }
 

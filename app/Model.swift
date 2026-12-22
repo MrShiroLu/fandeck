@@ -33,6 +33,12 @@ final class AppModel: ObservableObject {
             refreshColors()
         }
     }
+    @Published var paletteSource: PaletteSource {
+        didSet {
+            UserDefaults.standard.set(paletteSource.rawValue, forKey: "paletteSource")
+            refreshColors()
+        }
+    }
     @Published var followSystem: Bool {
         didSet {
             UserDefaults.standard.set(followSystem, forKey: "followSystem")
@@ -106,6 +112,7 @@ final class AppModel: ObservableObject {
         followSystem = UserDefaults.standard.object(forKey: "followSystem") as? Bool ?? true
         trashItems = Self.trashStore.load(fallback: savedFolders.first ?? defaultLibrary)
         theme = UserDefaults.standard.string(forKey: "theme").flatMap(PaletteTheme.init) ?? .dark
+        paletteSource = PaletteSource.saved
         let savedSchedule = ScheduleState.load()
         let schedule = savedSchedule ?? ScheduleState()
         rules = schedule.rules
@@ -132,8 +139,11 @@ final class AppModel: ObservableObject {
         if savedSchedule == nil { status = "The schedule file could not be read. It was kept in \(supportDir.tildePath)." }
     }
 
+    /// What the main display shows
+    static var mainWallpaper: URL? { NSScreen.screens.first.flatMap { NSWorkspace.shared.desktopImageURL(for: $0) } }
+
     func reload() {
-        if let screen = NSScreen.screens.first { current = NSWorkspace.shared.desktopImageURL(for: screen) }
+        current = Self.mainWallpaper
         if let current { remember(current) }
         palette = Palette.load()
         scan()
@@ -196,9 +206,7 @@ final class AppModel: ObservableObject {
         Task {
             do {
                 let url = try importIfNeeded(source)
-                // fandeck.py --set sets the wallpaper: NSWorkspace only changes the active Space
-                let output = try await Tools.runScript(["--force", "--set", url.path])
-                status = output.isEmpty ? "Done" : output
+                status = try await Engine.run(url, setWallpaper: true)
                 restorePinsAfterRestart()
             } catch {
                 status = "Error: \(error.localizedDescription)"
@@ -214,10 +222,10 @@ final class AppModel: ObservableObject {
 
     /// Regenerate colors without touching the wallpaper
     func refreshColors() {
-        guard !busy else { return }
+        guard !busy, let wallpaper = Self.mainWallpaper else { return }
         busy = true
         Task {
-            do { status = try await Tools.runScript(["--force"]) } catch { status = "Error: \(error.localizedDescription)" }
+            do { status = try await Engine.run(wallpaper) } catch { status = "Error: \(error.localizedDescription)" }
             reload()
             busy = false
         }
@@ -255,8 +263,8 @@ final class AppModel: ObservableObject {
         guard followSystem, !busy else { return }
         Task {
             adoptPins()
-            // If we made the change ourselves, the script sees the cached path and exits early
-            _ = try? await Tools.runScript([])
+            // If we made the change ourselves, the engine sees the cached path and returns early
+            if let wallpaper = Self.mainWallpaper { _ = try? await Engine.run(wallpaper, force: false) }
             reload()
         }
     }

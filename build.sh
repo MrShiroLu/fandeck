@@ -23,7 +23,7 @@ done
 lipo -create build/Fandeck-arm64 build/Fandeck-x86_64 -output "$APP/Contents/MacOS/Fandeck"
 rm build/Fandeck-arm64 build/Fandeck-x86_64
 cp app/Info.plist "$APP/Contents/"
-cp app/AppIcon.icns fandeck.py "$APP/Contents/Resources/"
+cp app/AppIcon.icns "$APP/Contents/Resources/"
 codesign --force -s - "$APP"
 echo "built: $PWD/$APP"
 

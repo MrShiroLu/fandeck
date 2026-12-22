@@ -50,7 +50,7 @@ struct Palette {
     var colors: [Color]
     var hexes: [String]
 
-    // Same pick as fandeck.py: the most vivid of color1...color6
+    // Same pick as in fandeck.py: the most vivid of color1...color6
     var accent: Color { colors[1...6].max { $0.vividness < $1.vividness } ?? foreground }
 
     /// pywal's light palettes have a light background
@@ -98,43 +98,31 @@ enum Tools {
             .first { FileManager.default.isExecutableFile(atPath: $0.path) }
     }
 
-    /// Runs a command off the main thread; returns stdout and stderr combined
-    static func run(_ exe: URL, _ args: [String]) async throws -> (status: Int32, output: String) {
-        try await Task.detached {
-            let p = Process()
-            p.executableURL = exe
-            p.arguments = args
-            var env = ProcessInfo.processInfo.environment
-            env["PATH"] = searchPath.joined(separator: ":")
-            p.environment = env
-            let pipe = Pipe()
-            p.standardOutput = pipe
-            p.standardError = pipe
-            try p.run()
-            let data = pipe.fileHandleForReading.readDataToEndOfFile()
-            p.waitUntilExit()
-            return (p.terminationStatus, String(decoding: data, as: UTF8.self).trimmingCharacters(in: .whitespacesAndNewlines))
-        }.value
+    /// Returns stdout and stderr combined
+    static func runSync(_ exe: String, _ args: [String]) throws -> (status: Int32, output: String) {
+        let p = Process()
+        p.executableURL = URL(fileURLWithPath: exe)
+        p.arguments = args
+        var env = ProcessInfo.processInfo.environment
+        env["PATH"] = searchPath.joined(separator: ":")
+        p.environment = env
+        let pipe = Pipe()
+        p.standardOutput = pipe
+        p.standardError = pipe
+        try p.run()
+        let data = pipe.fileHandleForReading.readDataToEndOfFile()
+        p.waitUntilExit()
+        return (p.terminationStatus, String(decoding: data, as: UTF8.self).trimmingCharacters(in: .whitespacesAndNewlines))
     }
 
     /// pywal's default backend calls ImageMagick: `magick` in version 7, `convert` in version 6
     static func findMagick() -> URL? { find("magick") ?? find("convert") }
 
-    static func shell(_ script: String) async throws -> (status: Int32, output: String) {
-        try await run(URL(fileURLWithPath: "/bin/zsh"), ["-c", script])
-    }
+    static var pywalReady: Bool { find("wal") != nil && findMagick() != nil }
 
-    /// Runs the bundled fandeck.py and returns the last line of its output
-    static func runScript(_ args: [String]) async throws -> String {
-        guard let script = Bundle.main.url(forResource: "fandeck", withExtension: "py") else {
-            throw Failure("fandeck.py is missing from the app bundle")
-        }
-        guard let python = find("python3") else { throw Failure("Python 3 not found, see the Setup page") }
-        // The palette style from the Setup page applies to every run
-        let theme = UserDefaults.standard.string(forKey: "theme") ?? PaletteTheme.dark.rawValue
-        let r = try await run(python, [script.path] + args + ["--theme", theme])
-        if r.status != 0 { throw Failure(r.output.isEmpty ? "fandeck.py failed" : r.output) }
-        return r.output.components(separatedBy: "\n").last ?? ""
+    /// Runs off the main thread
+    static func shell(_ script: String) async throws -> (status: Int32, output: String) {
+        try await Task.detached { try runSync("/bin/zsh", ["-c", script]) }.value
     }
 }
 
