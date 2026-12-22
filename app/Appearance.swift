@@ -75,6 +75,14 @@ extension AppModel {
 
     /// Shows a new choice for the current mode right away
     func applyModeImage() {
+        guard !busy else {
+            // Another change is under way; try again when it is done
+            Task {
+                try? await Task.sleep(for: .milliseconds(200))
+                applyModeImage()
+            }
+            return
+        }
         if let url = modeImage(dark: Appearance.isDark), url.standardizedFileURL != Self.mainWallpaper?.standardizedFileURL { apply(url) }
     }
 }
