@@ -29,7 +29,7 @@ The name comes from the fan decks painters use to pick paint colors.
 - Keyboard shortcuts: ⌃⌥⌘N shuffles and ⌃⌥⌘P goes back, from any app. You can change or turn them off on the Setup page.
 - Menu bar: shuffle, go back to the previous wallpaper, regenerate colors or turn the timed shuffle and the schedule on and off. Closing the window leaves Fandeck running in the menu bar.
 - Updates: Fandeck asks GitHub once a day whether there is a newer version and shows a link to it in the window and the menu bar. It never installs anything by itself, and you can turn the check off on the Setup page.
-- Setup page: connects kitty, Ghostty, btop and Neovim and controls open at login.
+- Setup page: connects kitty, Ghostty, btop, Neovim, VS Code and lazygit and controls open at login.
 
 ## Screenshots
 
@@ -103,13 +103,21 @@ pcall(vim.cmd.colorscheme, "fandeck")
 
 Open Neovim windows load each new palette by themselves. If you switch to another color scheme, Fandeck leaves that window alone.
 
+## VS Code and lazygit
+
+These connect on the Setup page as well, with a backup of the config.
+
+For VS Code, Fandeck installs a small theme extension with a dark and a light theme and selects the one that fits the palette in `settings.json`. Open windows change their colors right away. Disconnect selects the theme you had before and uninstalls the extension. If `window.autoDetectColorScheme` is on, VS Code ignores the selected theme.
+
+For lazygit, Fandeck adds one `theme` line under `gui` in `config.yml` and rewrites it with each palette. An open lazygit loads it when its window gets the focus. If your config already has a theme, Fandeck leaves it alone.
+
 ## How it works
 
 | File | Role |
 | --- | --- |
 | `app/` | The SwiftUI app. `Engine.swift` sets the wallpaper on every Space, reloads kitty and Ghostty, maps the accent color of the palette to the nearest `AppleAccentColor`, sets a matching `AppleHighlightColor` and notifies running apps of the change. `PaletteBuilder.swift` picks the palette. The app also watches the wallpaper store to catch changes made in System Settings and your wallpaper folders for new images. |
 | `tools/make-icon.swift` | Draws the app icon with CoreGraphics. `tools/make-icon.sh` turns the drawing into `AppIcon.icns`. |
-| `tests/` | Logic tests for the schedule, shuffle and history, shortcuts, favorites and search, displays, the update check, the palette preview, the accent choice, light and dark mode, btop and Neovim, the palette, the wallpaper store, terminal config edits, palette style, trash, collage layouts, thumbnails, folder scanning, file watching and installing. Run them with `./build.sh test`. |
+| `tests/` | Logic tests for the schedule, shuffle and history, shortcuts, favorites and search, displays, the update check, the palette preview, the accent choice, light and dark mode, btop, Neovim, VS Code and lazygit, the palette, the wallpaper store, terminal config edits, palette style, trash, collage layouts, thumbnails, folder scanning, file watching and installing. Run them with `./build.sh test`. |
 
 `NSWorkspace.setDesktopImageURL` only changes the wallpaper of the current Space. To cover every Space, Fandeck writes the same entry that the "Show on all Spaces" option in System Settings writes, in `~/Library/Application Support/com.apple.wallpaper/Store/Index.plist`. It then restarts `WallpaperAgent` to load the change.
 
@@ -130,7 +138,7 @@ rm -rf /Applications/Fandeck.app ~/Library/Application\ Support/Fandeck
 defaults delete com.vyke.fandeck
 ```
 
-If you already removed the app, delete the two Fandeck lines from `kitty.conf` or the Ghostty config by hand, set another `color_theme` in `btop.conf`, and delete the Fandeck lines from the Neovim config. The accent color stays as it was last set. You can pick another one in System Settings › Appearance.
+If you already removed the app, delete the two Fandeck lines from `kitty.conf` or the Ghostty config by hand, set another `color_theme` in `btop.conf`, delete the Fandeck lines from the Neovim and lazygit configs, and uninstall the Fandeck extension in VS Code. The accent color stays as it was last set. You can pick another one in System Settings › Appearance.
 
 ## License
 
