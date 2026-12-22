@@ -21,7 +21,8 @@ The name comes from the fan decks painters use to pick paint colors.
 - Schedule: change the wallpaper by day and time, for example a light image on weekday mornings and a dark one every evening. A rule stays in effect until the next rule fires. If the Mac was asleep when a rule was due, it runs on wake.
 - Timed shuffle: pick a random image every 15 minutes, every hour or up to once a day. It can stick to your favorites. It skips the images shown recently, and choosing a wallpaper yourself restarts the countdown.
 - Palette: the colors come from the image and are adjusted until they read well as terminal text. There is nothing else to install.
-- Palette preview: point at an image in the gallery to see the colors it would give before you apply it.
+- Palette preview: point at an image in the gallery to see the colors it would give before you apply it. The dot marks the accent color.
+- Accent color: Fandeck uses the most vivid color of the palette for the macOS accent. Click another one under the palette to use that instead. The choice is remembered for each image, and Auto undoes it.
 - Palette style: dark, light, or auto, which uses light colors for bright wallpapers. kitty, Ghostty and the app window follow it.
 - System Settings sync: if you change the wallpaper in System Settings, Fandeck updates the colors to match.
 - Keyboard shortcuts: ⌃⌥⌘N shuffles and ⌃⌥⌘P goes back, from any app. You can change or turn them off on the Setup page.
@@ -91,9 +92,9 @@ After a new palette, Fandeck sends kitty a `SIGUSR1` signal and Ghostty a `SIGUS
 
 | File | Role |
 | --- | --- |
-| `app/` | The SwiftUI app. `Engine.swift` sets the wallpaper on every Space, reloads kitty and Ghostty, maps the most vivid palette color to the nearest `AppleAccentColor`, sets a matching `AppleHighlightColor` and notifies running apps of the change. `PaletteBuilder.swift` picks the palette. The app also watches the wallpaper store to catch changes made in System Settings and your wallpaper folders for new images. |
+| `app/` | The SwiftUI app. `Engine.swift` sets the wallpaper on every Space, reloads kitty and Ghostty, maps the accent color of the palette to the nearest `AppleAccentColor`, sets a matching `AppleHighlightColor` and notifies running apps of the change. `PaletteBuilder.swift` picks the palette. The app also watches the wallpaper store to catch changes made in System Settings and your wallpaper folders for new images. |
 | `tools/make-icon.swift` | Draws the app icon with CoreGraphics. `tools/make-icon.sh` turns the drawing into `AppIcon.icns`. |
-| `tests/` | Logic tests for the schedule, shuffle and history, shortcuts, favorites and search, displays, the update check, the palette preview, the palette, the wallpaper store, terminal config edits, palette style, trash, collage layouts, thumbnails, folder scanning, file watching and installing. Run them with `./build.sh test`. |
+| `tests/` | Logic tests for the schedule, shuffle and history, shortcuts, favorites and search, displays, the update check, the palette preview, the accent choice, the palette, the wallpaper store, terminal config edits, palette style, trash, collage layouts, thumbnails, folder scanning, file watching and installing. Run them with `./build.sh test`. |
 
 `NSWorkspace.setDesktopImageURL` only changes the wallpaper of the current Space. To cover every Space, Fandeck writes the same entry that the "Show on all Spaces" option in System Settings writes, in `~/Library/Application Support/com.apple.wallpaper/Store/Index.plist`. It then restarts `WallpaperAgent` to load the change.
 
