@@ -58,6 +58,10 @@ final class SetupModel: ObservableObject {
     @Published var kittyLinked = false
     @Published var ghosttyFound = false
     @Published var ghosttyLinked = false
+    @Published var btopFound = false
+    @Published var btopLinked = false
+    @Published var nvimFound = false
+    @Published var nvimLinked = false
     @Published var hasPalette = false
     @Published var loginStatus = SMAppService.mainApp.status
     @Published var running: String?
@@ -89,6 +93,13 @@ final class SetupModel: ObservableObject {
         ghosttyLinked = Self.links(ghostty, to: Self.ghosttyMarker)
         ghosttyFound = ghosttyLinked || FileManager.default.fileExists(atPath: "/Applications/Ghostty.app")
             || Tools.find("ghostty") != nil || FileManager.default.fileExists(atPath: Self.ghosttyConf.path)
+        let btop = (try? String(contentsOf: BtopTheme.conf, encoding: .utf8)) ?? ""
+        btopLinked = BtopTheme.current(in: btop) == BtopTheme.name
+        btopFound = btopLinked || Tools.find("btop") != nil
+        let nvim = (try? String(contentsOf: NvimColors.conf, encoding: .utf8)) ?? ""
+        let lua = NvimColors.conf.pathExtension == "lua"
+        nvimLinked = Self.links(nvim, to: NvimColors.line(lua: lua), comment: lua ? "--" : "\"")
+        nvimFound = nvimLinked || Tools.find("nvim") != nil
         hasPalette = FileManager.default.fileExists(atPath: walCache.appendingPathComponent("colors.json").path)
         loginStatus = SMAppService.mainApp.status
     }
@@ -118,22 +129,22 @@ final class SetupModel: ObservableObject {
         addToConfig(Self.ghosttyConf, "config-file = ?\(Self.ghosttyColors.path)", atTop: false)
     }
 
-    private nonisolated static let comment = "# Fandeck: colors generated from the wallpaper"
+    private nonisolated static func note(_ comment: String) -> String { "\(comment) Fandeck: colors generated from the wallpaper" }
 
     /// Lines that are commented out don't count
-    private nonisolated static func loads(_ line: String, _ marker: String) -> Bool {
-        line.contains(marker) && !line.trimmingCharacters(in: .whitespaces).hasPrefix("#")
+    private nonisolated static func loads(_ line: String, _ marker: String, _ comment: String) -> Bool {
+        line.contains(marker) && !line.trimmingCharacters(in: .whitespaces).hasPrefix(comment)
     }
 
-    nonisolated static func links(_ text: String, to marker: String) -> Bool {
-        text.components(separatedBy: "\n").contains { loads($0, marker) }
+    nonisolated static func links(_ text: String, to marker: String, comment: String = "#") -> Bool {
+        text.components(separatedBy: "\n").contains { loads($0, marker, comment) }
     }
 
     /// The config text without the lines that load the palette, Fandeck's comment and the blank line that came with them
-    nonisolated static func removing(_ marker: String, from text: String) -> String {
+    nonisolated static func removing(_ marker: String, from text: String, comment: String = "#") -> String {
         var lines = text.components(separatedBy: "\n")
-        while let i = lines.firstIndex(where: { loads($0, marker) }) {
-            let start = i > 0 && lines[i - 1] == comment ? i - 1 : i
+        while let i = lines.firstIndex(where: { loads($0, marker, comment) }) {
+            let start = i > 0 && lines[i - 1] == note(comment) ? i - 1 : i
             lines.removeSubrange(start...i)
             if start < lines.count, lines[start].isEmpty, start == 0 || lines[start - 1].isEmpty { lines.remove(at: start) }
         }
@@ -141,8 +152,8 @@ final class SetupModel: ObservableObject {
     }
 
     /// The config text with Fandeck's commented line added, separated from the rest by a blank line
-    nonisolated static func adding(_ line: String, to old: String, atTop: Bool) -> String {
-        let block = "\(comment)\n\(line)\n"
+    nonisolated static func adding(_ line: String, to old: String, atTop: Bool, comment: String = "#") -> String {
+        let block = "\(note(comment))\n\(line)\n"
         if atTop { return block + "\n" + old }
         let gap = old.isEmpty || old.hasSuffix("\n\n") ? "" : old.hasSuffix("\n") ? "\n" : "\n\n"
         return old + gap + block
@@ -160,8 +171,8 @@ final class SetupModel: ObservableObject {
         edit(conf) { Self.adding(line, to: $0, atTop: atTop) }
     }
 
-    /// Changes a terminal config and keeps a backup of the old file
-    private func edit(_ conf: URL, note: String = "", _ change: (String) -> String) {
+    /// Changes a config and keeps a backup of the old file
+    func edit(_ conf: URL, note: String = "", _ change: (String) -> String) {
         let name = conf.lastPathComponent
         do {
             let fm = FileManager.default
@@ -228,26 +239,18 @@ struct SetupView: View {
             }
 
             Section("Integrations") {
-                SetupRow(state: setup.kittyLinked ? .ok : setup.kittyFound ? .missing : .optional, title: "kitty",
-                         detail: setup.kittyLinked ? "kitty.conf includes the palette"
-                            : setup.kittyFound ? "Adds an include line to the top of kitty.conf and keeps a backup"
-                            : "kitty not found") {
-                    if setup.kittyLinked {
-                        Button("Disconnect") { setup.unlinkKitty() }.help("Removes the include line from kitty.conf and keeps a backup")
-                    } else if setup.kittyFound {
-                        Button("Connect") { setup.linkKitty() }
-                    }
-                }
-                SetupRow(state: setup.ghosttyLinked ? .ok : setup.ghosttyFound ? .missing : .optional, title: "Ghostty",
-                         detail: setup.ghosttyLinked ? "Ghostty config loads the palette"
-                            : setup.ghosttyFound ? "Adds a config-file line to the Ghostty config and keeps a backup"
-                            : "Ghostty not found") {
-                    if setup.ghosttyLinked {
-                        Button("Disconnect") { setup.unlinkGhostty() }.help("Removes the config-file line from the Ghostty config and keeps a backup")
-                    } else if setup.ghosttyFound {
-                        Button("Connect") { setup.linkGhostty() }
-                    }
-                }
+                integration("kitty", found: setup.kittyFound, linked: setup.kittyLinked, connected: "kitty.conf includes the palette",
+                            offer: "Adds an include line to the top of kitty.conf and keeps a backup",
+                            connect: setup.linkKitty, disconnect: setup.unlinkKitty)
+                integration("Ghostty", found: setup.ghosttyFound, linked: setup.ghosttyLinked, connected: "Ghostty config loads the palette",
+                            offer: "Adds a config-file line to the Ghostty config and keeps a backup",
+                            connect: setup.linkGhostty, disconnect: setup.unlinkGhostty)
+                integration("btop", found: setup.btopFound, linked: setup.btopLinked, connected: "btop uses the fandeck theme",
+                            offer: "Adds a theme, selects it in btop.conf and keeps a backup",
+                            connect: setup.linkBtop, disconnect: setup.unlinkBtop)
+                integration("Neovim", found: setup.nvimFound, linked: setup.nvimLinked, connected: "Neovim uses the fandeck color scheme",
+                            offer: "Adds a color scheme, a line at the end of \(NvimColors.conf.lastPathComponent) and keeps a backup",
+                            connect: setup.linkNvim, disconnect: setup.unlinkNvim)
                 SetupRow(state: .ok, title: "macOS accent color", detail: accentDetail) { EmptyView() }
             }
 
@@ -303,6 +306,17 @@ struct SetupView: View {
         .scrollContentBackground(.hidden)
         .padding(.horizontal, -20) // the grouped form adds its own side insets
         .onAppear { setup.refresh() }
+    }
+
+    private func integration(_ name: String, found: Bool, linked: Bool, connected: String, offer: String,
+                             connect: @escaping () -> Void, disconnect: @escaping () -> Void) -> some View {
+        SetupRow(state: linked ? .ok : found ? .missing : .optional, title: name, detail: linked ? connected : found ? offer : "\(name) not found") {
+            if linked {
+                Button("Disconnect", action: disconnect).help("Undoes the change in the config and keeps a backup")
+            } else if found {
+                Button("Connect", action: connect)
+            }
+        }
     }
 
     private var themeDetail: String {

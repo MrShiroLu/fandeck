@@ -53,6 +53,7 @@ enum Engine {
     private static func reloadTerminals() {
         // kitty reloads kitty.conf, including the colors it includes, on SIGUSR1
         _ = try? Tools.runSync("/usr/bin/pkill", ["-USR1", "-x", "kitty"])
+        BtopTheme.reload()
         guard let found = try? Tools.runSync("/usr/bin/pgrep", ["-ix", "ghostty"]) else { return }
         for pid in found.output.split(separator: "\n").compactMap({ pid_t($0) }) {
             guard let path = try? Tools.runSync("/bin/ps", ["-o", "comm=", "-p", String(pid)]).output else { continue }
@@ -185,6 +186,8 @@ enum PaletteFiles {
             selection-foreground = \(bg)
 
             """ + lines { "palette = \($0)=\($1)" } + "\n"),
+            ("btop.theme", BtopTheme.text(hexes)),
+            ("nvim.lua", NvimColors.text(hexes, light: Lab(hex: bg).map { $0.l > 0.5 } ?? false)),
             // Last: it marks the palette as up to date for this wallpaper
             ("wal", wallpaper),
         ]
