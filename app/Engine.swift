@@ -1,32 +1,19 @@
 import AppKit
 import SwiftUI
 
-enum PaletteSource: String, CaseIterable, Identifiable {
-    case builtIn, pywal
-
-    var id: Self { self }
-    var label: String { self == .builtIn ? "Fandeck" : "pywal16" }
-
-    /// Until the user picks one: pywal where it was set up before, so an update doesn't change anyone's colors
-    static var saved: PaletteSource {
-        UserDefaults.standard.string(forKey: "paletteSource").flatMap(Self.init) ?? (Tools.pywalReady ? .pywal : .builtIn)
-    }
-}
-
-/// Sets the wallpaper and matches the colors to it. Does the same as fandeck.py, without needing Python.
+/// Sets the wallpaper and matches the colors to it.
 enum Engine {
     /// Returns a line for the status, or an empty string when the colors already matched
     static func run(_ wallpaper: URL, setWallpaper: Bool = false, force: Bool = true) async throws -> String {
         let theme = UserDefaults.standard.string(forKey: "theme").flatMap(PaletteTheme.init) ?? .dark
-        let source = PaletteSource.saved
-        return try await Task.detached { try match(wallpaper, setWallpaper, force, theme, source) }.value
+        return try await Task.detached { try match(wallpaper, setWallpaper, force, theme) }.value
     }
 
-    private static func match(_ wallpaper: URL, _ setWallpaper: Bool, _ force: Bool, _ theme: PaletteTheme, _ source: PaletteSource) throws -> String {
+    private static func match(_ wallpaper: URL, _ setWallpaper: Bool, _ force: Bool, _ theme: PaletteTheme) throws -> String {
         let fm = FileManager.default
         guard fm.fileExists(atPath: wallpaper.path) else { throw Tools.Failure("\(wallpaper.lastPathComponent) not found") }
         try fm.createDirectory(at: walCache, withIntermediateDirectories: true)
-        // The same lock as fandeck.py: a second run waits here and then finds the colors up to date
+        // If two runs start at once, the second waits here and then finds the colors up to date
         let lock = open(walCache.appendingPathComponent("fandeck.lock").path, O_WRONLY | O_CREAT, 0o644)
         guard lock >= 0, flock(lock, LOCK_EX) == 0 else { throw Tools.Failure("Could not write to \(walCache.tildePath)") }
         defer { close(lock) }
@@ -45,17 +32,8 @@ enum Engine {
 
         guard let image = ImageLoader.load(wallpaper, maxPixel: 512) else { throw Tools.Failure("Could not read \(wallpaper.lastPathComponent)") }
         let light = theme == .light || (theme == .auto && PaletteBuilder.isBright(image))
-        switch source {
-        case .builtIn:
-            guard let hexes = PaletteBuilder.hexes(from: image, light: light) else { throw Tools.Failure("Could not find colors in \(wallpaper.lastPathComponent)") }
-            try PaletteFiles.write(hexes, wallpaper: wallpaper.path, to: walCache)
-        case .pywal:
-            guard let wal = Tools.find("wal") else { throw Tools.Failure("pywal16 not found, see the Setup page") }
-            // -n: don't let wal set the wallpaper, -s/-t: no terminal sequences, -e: no other reloads
-            let r = try Tools.runSync(wal.path, ["-n", "-s", "-t", "-e", "-q"] + (light ? ["-l"] : []) + ["-i", wallpaper.path])
-            // The last line of a Python error says what went wrong, the rest is the stack
-            if r.status != 0 { throw Tools.Failure("pywal16: " + (r.output.components(separatedBy: "\n").last { !$0.isEmpty } ?? "failed")) }
-        }
+        guard let hexes = PaletteBuilder.hexes(from: image, light: light) else { throw Tools.Failure("Could not find colors in \(wallpaper.lastPathComponent)") }
+        try PaletteFiles.write(hexes, wallpaper: wallpaper.path, to: walCache)
         try theme.rawValue.write(to: themeFile, atomically: true, encoding: .utf8)
 
         guard let palette = Palette.load() else { throw Tools.Failure("The palette could not be read") }
@@ -152,7 +130,7 @@ enum WallpaperStore {
 
 // MARK: - Palette files
 
-/// The files pywal writes that Fandeck, terminals, editors and shell scripts read most
+/// The palette in the file formats of pywal, which many terminals, editors and shell scripts already read
 enum PaletteFiles {
     static func write(_ hexes: [String], wallpaper: String, to dir: URL) throws {
         for (name, text) in try files(hexes, wallpaper: wallpaper) {

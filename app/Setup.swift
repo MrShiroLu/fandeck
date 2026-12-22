@@ -54,9 +54,6 @@ enum Installer {
 
 @MainActor
 final class SetupModel: ObservableObject {
-    @Published var brew: URL?
-    @Published var magick: URL?
-    @Published var wal: URL?
     @Published var kittyFound = false
     @Published var kittyLinked = false
     @Published var ghosttyFound = false
@@ -76,15 +73,11 @@ final class SetupModel: ObservableObject {
                           "Library/Application Support/com.mitchellh.ghostty/config"].map(home.appendingPathComponent)
         return candidates.first { FileManager.default.fileExists(atPath: $0.path) } ?? candidates[1]
     }
-    static var isReady: Bool { PaletteSource.saved == .builtIn || Tools.pywalReady }
     var inApplications: Bool { Installer.inApplications }
 
     init() { refresh() }
 
     func refresh() {
-        brew = Tools.find("brew")
-        magick = Tools.findMagick()
-        wal = Tools.find("wal")
         let conf = (try? String(contentsOf: Self.kittyConf, encoding: .utf8)) ?? ""
         kittyLinked = conf.contains("colors-kitty.conf")
         kittyFound = kittyLinked || FileManager.default.fileExists(atPath: "/Applications/kitty.app")
@@ -95,21 +88,6 @@ final class SetupModel: ObservableObject {
             || Tools.find("ghostty") != nil || FileManager.default.fileExists(atPath: Self.ghosttyConf.path)
         hasPalette = FileManager.default.fileExists(atPath: walCache.appendingPathComponent("colors.json").path)
         loginStatus = SMAppService.mainApp.status
-    }
-
-    func run(_ id: String, _ script: String) {
-        running = id
-        log = "$ \(script)\n"
-        Task {
-            do {
-                let r = try await Tools.shell(script)
-                log += r.output + (r.status == 0 ? "\nDone." : "\nFailed with exit code \(r.status).")
-            } catch {
-                log += error.localizedDescription
-            }
-            running = nil
-            refresh()
-        }
     }
 
     func generatePalette() {
@@ -192,20 +170,9 @@ struct SetupView: View {
     var body: some View {
         Form {
             Section {
-                SetupRow(state: .none, title: "Colors from", detail: sourceDetail) {
-                    Picker("Colors from", selection: $model.paletteSource) {
-                        ForEach(PaletteSource.allCases) { Text($0.label).tag($0) }
-                    }
-                    .pickerStyle(.segmented)
-                    .labelsHidden()
-                    .fixedSize()
-                    .disabled(model.busy)
-                }
-                if model.paletteSource == .pywal { pywalRows }
                 SetupRow(state: setup.hasPalette ? .ok : .missing, title: "Color palette",
                          detail: setup.hasPalette ? "~/.cache/wal/colors.json" : "Generate the first palette from the current wallpaper") {
                     actionButton(setup.hasPalette ? "Regenerate" : "Generate", id: "palette") { setup.generatePalette() }
-                        .disabled(model.paletteSource == .pywal && (setup.magick == nil || setup.wal == nil))
                 }
                 SetupRow(state: .none, title: "Palette style", detail: themeDetail) {
                     Picker("Palette style", selection: $model.theme) {
@@ -224,13 +191,13 @@ struct SetupView: View {
 
             Section("Integrations") {
                 SetupRow(state: setup.kittyLinked ? .ok : setup.kittyFound ? .missing : .optional, title: "kitty",
-                         detail: setup.kittyLinked ? "kitty.conf includes the wal colors"
+                         detail: setup.kittyLinked ? "kitty.conf includes the palette"
                             : setup.kittyFound ? "Adds an include line to the top of kitty.conf and keeps a backup"
                             : "kitty not found") {
                     if setup.kittyFound && !setup.kittyLinked { Button("Connect") { setup.linkKitty() } }
                 }
                 SetupRow(state: setup.ghosttyLinked ? .ok : setup.ghosttyFound ? .missing : .optional, title: "Ghostty",
-                         detail: setup.ghosttyLinked ? "Ghostty config loads the wal colors"
+                         detail: setup.ghosttyLinked ? "Ghostty config loads the palette"
                             : setup.ghosttyFound ? "Adds a config-file line to the Ghostty config and keeps a backup"
                             : "Ghostty not found") {
                     if setup.ghosttyFound && !setup.ghosttyLinked { Button("Connect") { setup.linkGhostty() } }
@@ -289,37 +256,6 @@ struct SetupView: View {
         .scrollContentBackground(.hidden)
         .padding(.horizontal, -20) // the grouped form adds its own side insets
         .onAppear { setup.refresh() }
-    }
-
-    private var sourceDetail: String {
-        switch model.paletteSource {
-        case .builtIn: "Picked by Fandeck, nothing else to install"
-        case .pywal: "Picked by pywal16, which also writes color files for more apps"
-        }
-    }
-
-    /// What pywal needs; Homebrew and pipx bring Python along
-    @ViewBuilder private var pywalRows: some View {
-        SetupRow(state: setup.brew != nil ? .ok : .optional, title: "Homebrew",
-                 detail: setup.brew?.tildePath ?? "Needed to install ImageMagick and pipx") {
-            if setup.brew == nil { Link("brew.sh", destination: URL(string: "https://brew.sh")!) }
-        }
-        SetupRow(state: setup.magick != nil ? .ok : .missing, title: "ImageMagick",
-                 detail: setup.magick?.tildePath ?? "pywal uses it to read the image") {
-            if setup.magick == nil {
-                actionButton("Install", id: "magick") { setup.run("magick", "brew install imagemagick") }
-                    .disabled(setup.brew == nil)
-            }
-        }
-        SetupRow(state: setup.wal != nil ? .ok : .missing, title: "pywal16",
-                 detail: setup.wal?.tildePath ?? "Extracts a 16-color palette from the wallpaper") {
-            if setup.wal == nil {
-                actionButton("Install", id: "wal") {
-                    setup.run("wal", "command -v pipx >/dev/null || brew install pipx; pipx install pywal16")
-                }
-                .disabled(setup.brew == nil && Tools.find("pipx") == nil)
-            }
-        }
     }
 
     private var themeDetail: String {

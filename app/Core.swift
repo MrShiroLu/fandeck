@@ -5,6 +5,7 @@ import SwiftUI
 import UniformTypeIdentifiers
 
 let home = FileManager.default.homeDirectoryForCurrentUser
+/// Where pywal keeps its palette. Fandeck writes the same files there, so apps made for pywal can read them.
 let walCache = home.appendingPathComponent(".cache/wal")
 let defaultLibrary = home.appendingPathComponent("Pictures/Wallpapers")
 let supportDir = home.appendingPathComponent("Library/Application Support/Fandeck")
@@ -50,10 +51,10 @@ struct Palette {
     var colors: [Color]
     var hexes: [String]
 
-    // Same pick as in fandeck.py: the most vivid of color1...color6
+    // The most vivid of color1...color6
     var accent: Color { colors[1...6].max { $0.vividness < $1.vividness } ?? foreground }
 
-    /// pywal's light palettes have a light background
+    /// Light palettes have a light background
     var isLight: Bool {
         guard let c = NSColor(background).usingColorSpace(.sRGB) else { return false }
         return 0.299 * c.redComponent + 0.587 * c.greenComponent + 0.114 * c.blueComponent > 0.5
@@ -84,7 +85,7 @@ enum PaletteTheme: String, CaseIterable, Identifiable {
 // MARK: - External commands
 
 enum Tools {
-    // GUI apps don't inherit the shell PATH, so add the brew and pipx locations ourselves
+    // GUI apps don't inherit the shell PATH, so add the usual locations ourselves
     static let searchPath = ["/opt/homebrew/bin", "/usr/local/bin", home.appendingPathComponent(".local/bin").path,
                              "/usr/bin", "/bin", "/usr/sbin", "/sbin"]
 
@@ -113,16 +114,6 @@ enum Tools {
         let data = pipe.fileHandleForReading.readDataToEndOfFile()
         p.waitUntilExit()
         return (p.terminationStatus, String(decoding: data, as: UTF8.self).trimmingCharacters(in: .whitespacesAndNewlines))
-    }
-
-    /// pywal's default backend calls ImageMagick: `magick` in version 7, `convert` in version 6
-    static func findMagick() -> URL? { find("magick") ?? find("convert") }
-
-    static var pywalReady: Bool { find("wal") != nil && findMagick() != nil }
-
-    /// Runs off the main thread
-    static func shell(_ script: String) async throws -> (status: Int32, output: String) {
-        try await Task.detached { try runSync("/bin/zsh", ["-c", script]) }.value
     }
 }
 

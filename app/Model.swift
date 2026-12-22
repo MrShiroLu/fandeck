@@ -33,12 +33,6 @@ final class AppModel: ObservableObject {
             refreshColors()
         }
     }
-    @Published var paletteSource: PaletteSource {
-        didSet {
-            UserDefaults.standard.set(paletteSource.rawValue, forKey: "paletteSource")
-            refreshColors()
-        }
-    }
     @Published var followSystem: Bool {
         didSet {
             UserDefaults.standard.set(followSystem, forKey: "followSystem")
@@ -112,7 +106,6 @@ final class AppModel: ObservableObject {
         followSystem = UserDefaults.standard.object(forKey: "followSystem") as? Bool ?? true
         trashItems = Self.trashStore.load(fallback: savedFolders.first ?? defaultLibrary)
         theme = UserDefaults.standard.string(forKey: "theme").flatMap(PaletteTheme.init) ?? .dark
-        paletteSource = PaletteSource.saved
         let savedSchedule = ScheduleState.load()
         let schedule = savedSchedule ?? ScheduleState()
         rules = schedule.rules
@@ -128,7 +121,7 @@ final class AppModel: ObservableObject {
         lastChange = changed > 0 ? Date(timeIntervalSince1970: changed) : Date()
         shuffleShortcut = Shortcut.load("shuffleShortcut", default: .shuffle)
         previousShortcut = Shortcut.load("previousShortcut", default: .previous)
-        tab = SetupModel.isReady ? UserDefaults.standard.string(forKey: "page").flatMap(Page.init) ?? .gallery : .setup
+        tab = UserDefaults.standard.string(forKey: "page").flatMap(Page.init) ?? .gallery
         reload()
         updateWatcher()
         watchFolders()

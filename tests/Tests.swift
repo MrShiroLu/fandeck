@@ -43,7 +43,7 @@ struct Tests {
         menuBarIcon()
         gallery()
         displays()
-        builtInPalette()
+        paletteBuilder()
         engine()
         collageLayouts()
         files(in: dir)
@@ -142,7 +142,7 @@ struct Tests {
                            colors: hexes.compactMap(Color.init(hex:)), hexes: hexes)
         }
         check(make("#F2EEE8").isLight && !make("#1F0D14").isLight, "a light background makes a light palette, a dark one does not")
-        check(PaletteTheme(rawValue: "auto") == .auto && PaletteTheme.light.label == "Light", "palette styles match the script's --theme values")
+        check(PaletteTheme(rawValue: "auto") == .auto && PaletteTheme.light.label == "Light", "palette styles keep their saved names")
     }
 
     static func menuBarIcon() {

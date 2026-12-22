@@ -43,7 +43,7 @@ extension Tests {
         return Lab(r: Double(v >> 16) / 255, g: Double((v >> 8) & 0xFF) / 255, b: Double(v & 0xFF) / 255)
     }
 
-    static func builtInPalette() {
+    static func paletteBuilder() {
         check(["#FF0000", "#12AB9C", "#808080", "#FFFFFF", "#000000"].allSatisfy { lab($0).hex == $0 }, "colors survive the trip through OKLab")
         check(abs(lab("#FFFFFF").contrast(lab("#000000")) - 21) < 0.01, "white on black has a contrast of 21")
 

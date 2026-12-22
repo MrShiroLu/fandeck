@@ -20,12 +20,12 @@ The name comes from the fan decks painters use to pick paint colors.
 - Collage: combine up to 9 images in a grid, feature, column or row layout. You can adjust the spacing, corner radius and background color. Collages are saved at your screen's full resolution.
 - Schedule: change the wallpaper by day and time, for example a light image on weekday mornings and a dark one every evening. A rule stays in effect until the next rule fires. If the Mac was asleep when a rule was due, it runs on wake.
 - Timed shuffle: pick a random image every 15 minutes, every hour or up to once a day. It can stick to your favorites. It skips the images shown recently, and choosing a wallpaper yourself restarts the countdown.
-- Built-in palette: the colors come from the image and are adjusted until they read well as terminal text. If you prefer [pywal16](https://github.com/eylles/pywal16), switch to it on the Setup page. Fandeck keeps using pywal16 if it was already installed.
+- Palette: the colors come from the image and are adjusted until they read well as terminal text. There is nothing else to install.
 - Palette style: dark, light, or auto, which uses light colors for bright wallpapers. kitty, Ghostty and the app window follow it.
 - System Settings sync: if you change the wallpaper in System Settings, Fandeck updates the colors to match.
 - Keyboard shortcuts: ⌃⌥⌘N shuffles and ⌃⌥⌘P goes back, from any app. You can change or turn them off on the Setup page.
 - Menu bar: shuffle, go back to the previous wallpaper, regenerate colors or turn the timed shuffle and the schedule on and off. Closing the window leaves Fandeck running in the menu bar.
-- Setup page: connects kitty and Ghostty, controls open at login, and installs what pywal16 needs if you choose it.
+- Setup page: connects kitty and Ghostty and controls open at login.
 
 ## Screenshots
 
@@ -39,7 +39,6 @@ The name comes from the fan decks painters use to pick paint colors.
 
 - macOS 14 or later, on Apple silicon or Intel
 - Xcode Command Line Tools to build the app
-- Only for pywal16 colors: Homebrew, ImageMagick and pywal16. The Setup page can install the last two for you.
 
 ## Install
 
@@ -68,18 +67,6 @@ open build/Fandeck.app
 
 Fandeck moves itself to `/Applications`, opens again from there and turns on open at login so the schedule and System Settings sync keep working after a restart. You can turn open at login off on the Setup page and it will stay off. Go through the rest of the Setup page once.
 
-### Script only
-
-You can also use the script on its own, without the app. It always uses pywal16:
-
-```sh
-brew install imagemagick pipx
-pipx install pywal16
-python3 fandeck.py --set ~/Pictures/some-wallpaper.jpg
-```
-
-Without `--set` the script only updates the colors. Without a path it uses the current wallpaper. `--theme light` or `--theme auto` picks the palette style, and `--help` lists every option.
-
 ## Terminals
 
 The Connect buttons on the Setup page add one line to the terminal's config and keep a backup of the old file next to it.
@@ -102,17 +89,16 @@ After a new palette, Fandeck sends kitty a `SIGUSR1` signal and Ghostty a `SIGUS
 
 | File | Role |
 | --- | --- |
-| `fandeck.py` | The standalone script; the app doesn't use it. Runs `wal` on the image, in light mode when asked or when the image is bright, reloads kitty and Ghostty, picks the most vivid palette color, maps it to the nearest `AppleAccentColor`, sets a matching `AppleHighlightColor` and notifies running apps of the change. With `--set` it also sets the wallpaper on every Space. |
-| `app/` | The SwiftUI app. `Engine.swift` does what the script does, `PaletteBuilder.swift` picks the built-in palette. The app watches the wallpaper store to catch changes made in System Settings and watches your wallpaper folders for new images. |
+| `app/` | The SwiftUI app. `Engine.swift` sets the wallpaper on every Space, reloads kitty and Ghostty, maps the most vivid palette color to the nearest `AppleAccentColor`, sets a matching `AppleHighlightColor` and notifies running apps of the change. `PaletteBuilder.swift` picks the palette. The app also watches the wallpaper store to catch changes made in System Settings and your wallpaper folders for new images. |
 | `tools/make-icon.swift` | Draws the app icon with CoreGraphics. `tools/make-icon.sh` turns the drawing into `AppIcon.icns`. |
-| `tests/` | Logic tests for the schedule, shuffle and history, shortcuts, favorites and search, displays, the built-in palette, the wallpaper store, terminal config edits, palette style, trash, collage layouts, thumbnails, folder scanning, file watching, installing and `fandeck.py`. Run them with `./build.sh test`. |
+| `tests/` | Logic tests for the schedule, shuffle and history, shortcuts, favorites and search, displays, the palette, the wallpaper store, terminal config edits, palette style, trash, collage layouts, thumbnails, folder scanning, file watching and installing. Run them with `./build.sh test`. |
 
 `NSWorkspace.setDesktopImageURL` only changes the wallpaper of the current Space. To cover every Space, Fandeck writes the same entry that the "Show on all Spaces" option in System Settings writes, in `~/Library/Application Support/com.apple.wallpaper/Store/Index.plist`. It then restarts `WallpaperAgent` to load the change.
 
 ## Limitations
 
 - macOS has eight accent colors: graphite and seven hues. Fandeck picks the closest one, so the accent will not match the wallpaper exactly. Mostly gray wallpapers end up graphite.
-- Other apps can't be recolored from outside. Apps that support pywal, such as VS Code or Firefox with pywalfox, can read the palette from `~/.cache/wal`. The built-in palette writes `colors`, `colors.json`, `colors.sh`, `colors.css` and the kitty and Ghostty files there; pywal16 writes files for more apps.
+- Other apps can't be recolored from outside. Fandeck writes `colors`, `colors.json`, `colors.sh`, `colors.css` and the kitty and Ghostty files to `~/.cache/wal`, in the format of [pywal](https://github.com/eylles/pywal16), so apps that read those files, such as Firefox with pywalfox, can use the palette.
 - Applying a wallpaper from Fandeck replaces separate per-Space wallpapers with one image. An image for a single extra display is set on the active Space, and on the others when you switch to them.
 - On a MacBook with a notch the menu bar icon can end up hidden behind it. Opening Fandeck from Spotlight or the Applications folder brings the window back.
 - The app is ad-hoc signed, so macOS asks for folder access again after every new build.
