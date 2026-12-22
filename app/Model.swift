@@ -172,10 +172,12 @@ final class AppModel: ObservableObject {
     /// and doing that on the main thread froze the whole app until the prompt was answered
     func scan() {
         let folders = self.folders
+        // Of several copies, the gallery shows the one that is in use or starred
+        let preferred = favorites.union(AccentChoice.all.keys).union([current?.standardizedFileURL.path].compactMap { $0 })
         scanTask?.cancel()
         scanning = true
         scanTask = Task {
-            let found = await Task.detached(priority: .userInitiated) { Self.listImages(in: folders) }.value
+            let found = await Task.detached(priority: .userInitiated) { Duplicates.removed(from: Self.listImages(in: folders), preferred: preferred) }.value
             if !Task.isCancelled {
                 wallpapers = found
                 scanning = false
