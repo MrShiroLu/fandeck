@@ -17,6 +17,9 @@ enum Templates {
         let hexes = palette.hexes
         var values = ["background": hexes[0], "foreground": hexes[7], "cursor": hexes[7], "accent": hexes[palette.accentIndex],
                       "wallpaper": palette.wallpaper ?? "", "mode": palette.isLight ? "light" : "dark"]
+        // Between background and foreground, for selected lines and frames
+        values["selection"] = mix(hexes[0], hexes[7], 0.2)
+        values["border"] = mix(hexes[0], hexes[7], 0.35)
         for (i, hex) in hexes.enumerated() { values["color\(i)"] = hex }
         return values
     }
@@ -79,7 +82,7 @@ enum Templates {
                 let target = output.resolvingSymlinksInPath()
                 try check(target, templates: folder, palette: palette)
                 guard used.insert(target.path).inserted else { throw Tools.Failure("Another template already writes \(output.tildePath)") }
-                try save(fill(text, values), to: target)
+                if try save(fill(text, values), to: target), folder == Self.folder { ReadyTemplate.reload(result.name) }
             } catch {
                 result.error = error.localizedDescription
             }
@@ -98,11 +101,12 @@ enum Templates {
         }
     }
 
-    private static func save(_ text: String, to target: URL) throws {
+    /// False when the file already has this text
+    private static func save(_ text: String, to target: URL) throws -> Bool {
         let fm = FileManager.default
         var written = Set(UserDefaults.standard.stringArray(forKey: writtenKey) ?? [])
         if fm.fileExists(atPath: target.path) {
-            if (try? String(contentsOf: target, encoding: .utf8)) == text { return }
+            if (try? String(contentsOf: target, encoding: .utf8)) == text { return false }
             // The first time, the file is the user's own
             if !written.contains(target.path) {
                 let backup = target.appendingPathExtension("fandeck-backup")
@@ -114,6 +118,7 @@ enum Templates {
         try text.write(to: target, atomically: true, encoding: .utf8)
         written.insert(target.path)
         UserDefaults.standard.set(written.sorted(), forKey: writtenKey)
+        return true
     }
 
     /// Creates the folder with an example the first time
@@ -133,6 +138,8 @@ enum Templates {
     foreground = {{foreground}}
     cursor = {{cursor}}
     accent = {{accent}}
+    selection = {{selection}}
+    border = {{border}}
     \((0..<16).map { "color\($0) = {{color\($0)}}" }.joined(separator: "\n"))
 
     without_hash = {{accent.hex}}
@@ -145,31 +152,55 @@ enum Templates {
 
 struct TemplatesSection: View {
     @EnvironmentObject var model: AppModel
+    @ObservedObject var setup: SetupModel
     @State private var results: [Templates.Result] = []
+    /// Read from the folder right away, so a switch doesn't wait until the files are written
+    @State private var on: Set<String> = []
+    @State private var off: [String] = []
 
     var body: some View {
         Section {
-            SetupRow(state: results.isEmpty ? .optional : .ok, title: "Templates folder", detail: Templates.folder.tildePath) {
-                if !results.isEmpty { Button("Apply") { apply() }.help("Fills in the templates with the current palette") }
+            ForEach(ReadyTemplate.all.filter { $0.isInstalled || $0.isOn }) { ready in
+                row(ready.file, title: ready.app, offer: ready.offer)
+            }
+            ForEach(own, id: \.self) { row($0, title: $0, offer: "Off. The file it wrote stays as it is.") }
+            SetupRow(state: .none, title: "Templates folder", detail: Templates.folder.tildePath) {
+                if !on.isEmpty { Button("Apply") { apply() }.help("Fills in the templates with the current palette") }
                 Button("Open Folder") {
                     Templates.open()
                     apply()
                 }
             }
-            ForEach(results) { result in
-                SetupRow(state: result.error == nil ? .ok : .missing, title: result.name,
-                         detail: result.error ?? "Writes \(result.output?.tildePath ?? "")") { EmptyView() }
-            }
         } header: {
-            Text("Your own templates")
+            Text("Templates")
         } footer: {
-            Text("For apps that aren't listed above. Fandeck fills in placeholders such as {{color4}} with every new palette.").font(.caption).opacity(0.55)
+            Text("Put your own templates in the folder to color other apps. Fandeck fills in placeholders such as {{color4}} with every new palette.").font(.caption).opacity(0.55)
         }
         .onAppear(perform: apply)
     }
 
+    private var own: [String] {
+        let ready = Set(ReadyTemplate.all.map(\.file))
+        return on.union(off).subtracting(ready).sorted { $0.localizedStandardCompare($1) == .orderedAscending }
+    }
+
+    private func row(_ name: String, title: String, offer: String) -> some View {
+        let isOn = on.contains(name), result = isOn ? results.first { $0.name == name } : nil
+        let detail = result.map { $0.error ?? "Writes \($0.output?.tildePath ?? "")" } ?? (isOn ? "On" : offer)
+        return SetupRow(state: !isOn ? .optional : result?.error == nil ? .ok : .missing, title: title, detail: detail) {
+            Toggle(title, isOn: Binding { isOn } set: {
+                setup.setTemplate(name, $0)
+                apply()
+            })
+            .labelsHidden().toggleStyle(.switch)
+        }
+    }
+
     private func apply() {
-        guard let palette = model.palette else { return }
-        results = Templates.write(palette)
+        on = Set(Templates.files().map(\.lastPathComponent))
+        off = Templates.files(in: Templates.offFolder).map(\.lastPathComponent)
+        guard let palette = model.palette else { return results = [] }
+        // Off the main thread, because bat takes a moment to load a theme
+        Task { results = await Task.detached { Templates.write(palette) }.value }
     }
 }

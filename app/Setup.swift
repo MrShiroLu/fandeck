@@ -269,7 +269,7 @@ struct SetupView: View {
                 SetupRow(state: .ok, title: "macOS accent color", detail: accentDetail) { EmptyView() }
             }
 
-            TemplatesSection()
+            TemplatesSection(setup: setup)
 
             Section("App") {
                 SetupRow(state: setup.inApplications ? .ok : .missing, title: "Applications folder",
