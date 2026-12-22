@@ -166,6 +166,40 @@ extension Tests {
         check(mix("#000000", "#FFFFFF", 0.2) == "#333333" && mix("#102030", "#405060", 0) == "#102030", "colors are mixed by share")
     }
 
+    static func lazygitAndCode() {
+        let dark = PaletteBuilder.hexes(from: stripes(["#C0392B", "#27AE60", "#2980B9"]), light: false)!
+        let light = PaletteBuilder.hexes(from: stripes(["#C0392B", "#27AE60", "#2980B9"]), light: true)!
+
+        // lazygit
+        for (name, old) in [("an empty config", ""), ("a config without gui", "git:\n  autoFetch: false\n"),
+                            ("a config with gui", "gui:\n    # icons\n    nerdFontsVersion: \"3\"\ngit:\n    autoFetch: false\n")] {
+            let linked = Lazygit.setting(dark, in: old)!
+            check(Lazygit.isLinked(linked) && !Lazygit.isLinked(old) && Lazygit.removing(from: linked) == old, "lazygit: \(name) goes back to what it was")
+            check(Lazygit.setting(light, in: linked) == Lazygit.setting(light, in: old), "lazygit: \(name) gets the new palette on the same line")
+        }
+        check(Lazygit.setting(dark, in: "gui:\n    border: single\n")!.contains("gui:\n    theme: {"), "lazygit: the line is indented like its neighbors")
+        check(Lazygit.setting(dark, in: "gui:\n  theme:\n    activeBorderColor: [red]\n") == nil && Lazygit.setting(dark, in: "gui: { border: single }\n") == nil
+              && Lazygit.setting(dark, in: "{}\n") == nil, "lazygit: a config with its own theme or another form is left alone")
+
+        // VS Code
+        for (name, old) in [("empty", ""), ("{}", "{}"), ("other settings", "// mine\n{\n    \"editor.fontSize\": 13\n}\n"),
+                            ("a commented out theme", "{\n    // \"workbench.colorTheme\": \"Old\",\n    \"a\": 1\n}\n")] {
+            let linked = VSCode.setting("Fandeck Dark", in: old)
+            let options: JSONSerialization.ReadingOptions = .json5Allowed
+            let parsed = (try? JSONSerialization.jsonObject(with: Data(linked.utf8), options: options)) as? [String: Any]
+            check(parsed?["workbench.colorTheme"] as? String == "Fandeck Dark" && VSCode.isLinked(linked) && !VSCode.isLinked(old), "VS Code: the theme is added to settings with \(name)")
+            if old.count > 2 { check(VSCode.removing(from: linked) == old, "VS Code: settings with \(name) go back to what they were") }
+        }
+        let settings = "{\n    \"workbench.colorTheme\": \"Dark+\"\n}"
+        check(VSCode.setting("Dark+", in: VSCode.setting("Fandeck Light", in: settings)) == settings, "VS Code: the theme from before comes back")
+        check(VSCode.followsSystem("{ \"window.autoDetectColorScheme\": true }") && !VSCode.followsSystem("{\n// \"window.autoDetectColorScheme\": true\n}"), "VS Code: following the system is noticed")
+        let theme = try! JSONSerialization.jsonObject(with: VSCode.theme(light, light: true)) as! [String: Any]
+        let colors = theme["colors"] as! [String: String]
+        check(theme["type"] as? String == "light" && colors["editor.background"] == light[0] && colors["terminal.ansiBlue"] == light[4]
+              && colors.values.allSatisfy { $0.range(of: "^#[0-9A-F]{6}([0-9A-F]{2})?$", options: .regularExpression) != nil }, "VS Code: the theme has valid colors from the palette")
+        check(VSCode.isLight(light) && !VSCode.isLight(dark), "VS Code: a light palette uses the light theme")
+    }
+
     static func engine() {
         check(Accent.nearest(to: Color(hex: "#FF0010")!) == 0 && Accent.nearest(to: Color(hex: "#0080FF")!) == 4
               && Accent.nearest(to: Color(hex: "#808080")!) == Accent.graphite, "accents match the closest system color")

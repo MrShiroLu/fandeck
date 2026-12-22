@@ -49,6 +49,7 @@ struct Tests {
         accentChoice()
         appearance()
         integrations()
+        lazygitAndCode()
         palettePreview(in: dir.deletingLastPathComponent().appendingPathComponent("test-preview"))
         collageLayouts()
         files(in: dir)
