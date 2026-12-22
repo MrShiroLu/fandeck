@@ -163,7 +163,7 @@ final class SetupModel: ObservableObject {
     nonisolated static func adding(_ line: String, to old: String, atTop: Bool, comment: String = "#") -> String {
         let block = "\(note(comment))\n\(line)\n"
         if atTop { return block + "\n" + old }
-        let gap = old.isEmpty || old.hasSuffix("\n\n") ? "" : old.hasSuffix("\n") ? "\n" : "\n\n"
+        let gap = old.isEmpty ? "" : old.hasSuffix("\n") ? "\n" : "\n\n"
         return old + gap + block
     }
 
@@ -190,7 +190,8 @@ final class SetupModel: ObservableObject {
                 old = try String(contentsOf: conf, encoding: .utf8)
                 let backup = conf.appendingPathExtension("fandeck-backup")
                 try? fm.removeItem(at: backup)
-                try fm.copyItem(at: conf, to: backup)
+                // The file behind a link, not the link itself
+                try fm.copyItem(at: conf.resolvingSymlinksInPath(), to: backup)
             }
             // Not atomic, so a dotfiles symlink stays a symlink
             try change(old).write(to: conf, atomically: false, encoding: .utf8)
