@@ -26,7 +26,7 @@ The name comes from the fan decks painters use to pick paint colors.
 - Accent color: Fandeck uses the most vivid color of the palette for the macOS accent. Click another one under the palette to use that instead. The text cursor in kitty and Ghostty has the accent color too. The choice is remembered for each image, and Auto undoes it.
 - Palette style: dark, light, system, which follows the light and dark mode of macOS, or auto, which uses light colors for bright wallpapers. kitty, Ghostty and the app window follow it.
 - System Settings sync: if you change the wallpaper in System Settings, Fandeck updates the colors to match.
-- Keyboard shortcuts: ⌃⌥⌘N shuffles and ⌃⌥⌘P goes back, from any app. You can change or turn them off on the Setup page.
+- Keyboard shortcuts: ⌃⌥⌘N shuffles and ⌃⌥⌘P goes back, from any app. You can change them, turn them off or reset them on the Setup page.
 - Menu bar: shuffle, go back to the previous wallpaper, regenerate colors or turn the timed shuffle and the schedule on and off. Closing the window leaves Fandeck running in the menu bar.
 - Updates: Fandeck asks GitHub once a day whether there is a newer version and shows a link to it in the window and the menu bar. It never installs anything by itself, and you can turn the check off on the Setup page.
 - Setup page: connects kitty, Ghostty, btop, Neovim, VS Code and lazygit and controls open at login.
