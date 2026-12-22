@@ -29,7 +29,7 @@ The name comes from the fan decks painters use to pick paint colors.
 - Keyboard shortcuts: ⌃⌥⌘N shuffles and ⌃⌥⌘P goes back, from any app. You can change or turn them off on the Setup page.
 - Menu bar: shuffle, go back to the previous wallpaper, regenerate colors or turn the timed shuffle and the schedule on and off. Closing the window leaves Fandeck running in the menu bar.
 - Updates: Fandeck asks GitHub once a day whether there is a newer version and shows a link to it in the window and the menu bar. It never installs anything by itself, and you can turn the check off on the Setup page.
-- Setup page: connects kitty and Ghostty and controls open at login.
+- Setup page: connects kitty, Ghostty, btop and Neovim and controls open at login.
 
 ## Screenshots
 
@@ -89,34 +89,48 @@ config-file = ?~/.cache/wal/ghostty.conf
 
 After a new palette, Fandeck sends kitty a `SIGUSR1` signal and Ghostty a `SIGUSR2` signal, and open windows reload their colors.
 
+## btop and Neovim
+
+These have Connect and Disconnect buttons on the Setup page too, and also keep a backup of the config.
+
+For btop, Fandeck links a `fandeck` theme into `~/.config/btop/themes` and selects it in `btop.conf`. Disconnect selects the theme you had before. An open btop changes its colors right away, from version 1.3.1 on.
+
+For Neovim, Fandeck links a `fandeck` color scheme into `~/.local/share/nvim/site/colors` and adds one line to the end of `init.lua`, or `init.vim` if you use that:
+
+```lua
+pcall(vim.cmd.colorscheme, "fandeck")
+```
+
+Open Neovim windows load each new palette by themselves. If you switch to another color scheme, Fandeck leaves that window alone.
+
 ## How it works
 
 | File | Role |
 | --- | --- |
 | `app/` | The SwiftUI app. `Engine.swift` sets the wallpaper on every Space, reloads kitty and Ghostty, maps the accent color of the palette to the nearest `AppleAccentColor`, sets a matching `AppleHighlightColor` and notifies running apps of the change. `PaletteBuilder.swift` picks the palette. The app also watches the wallpaper store to catch changes made in System Settings and your wallpaper folders for new images. |
 | `tools/make-icon.swift` | Draws the app icon with CoreGraphics. `tools/make-icon.sh` turns the drawing into `AppIcon.icns`. |
-| `tests/` | Logic tests for the schedule, shuffle and history, shortcuts, favorites and search, displays, the update check, the palette preview, the accent choice, light and dark mode, the palette, the wallpaper store, terminal config edits, palette style, trash, collage layouts, thumbnails, folder scanning, file watching and installing. Run them with `./build.sh test`. |
+| `tests/` | Logic tests for the schedule, shuffle and history, shortcuts, favorites and search, displays, the update check, the palette preview, the accent choice, light and dark mode, btop and Neovim, the palette, the wallpaper store, terminal config edits, palette style, trash, collage layouts, thumbnails, folder scanning, file watching and installing. Run them with `./build.sh test`. |
 
 `NSWorkspace.setDesktopImageURL` only changes the wallpaper of the current Space. To cover every Space, Fandeck writes the same entry that the "Show on all Spaces" option in System Settings writes, in `~/Library/Application Support/com.apple.wallpaper/Store/Index.plist`. It then restarts `WallpaperAgent` to load the change.
 
 ## Limitations
 
 - macOS has eight accent colors: graphite and seven hues. Fandeck picks the closest one, so the accent will not match the wallpaper exactly. Mostly gray wallpapers end up graphite.
-- Other apps can't be recolored from outside. Fandeck writes `colors`, `colors.json`, `colors.sh`, `colors.css` and the kitty and Ghostty files to `~/.cache/wal`, in the format of [pywal](https://github.com/eylles/pywal16), so apps that read those files, such as Firefox with pywalfox, can use the palette.
+- Other apps can't be recolored from outside. Fandeck writes `colors`, `colors.json`, `colors.sh`, `colors.css` and the kitty, Ghostty, btop and Neovim files to `~/.cache/wal`, in the format of [pywal](https://github.com/eylles/pywal16), so apps that read those files, such as Firefox with pywalfox, can use the palette.
 - Applying a wallpaper from Fandeck replaces separate per-Space wallpapers with one image. An image for a single extra display is set on the active Space, and on the others when you switch to them.
 - On a MacBook with a notch the menu bar icon can end up hidden behind it. Opening Fandeck from Spotlight or the Applications folder brings the window back.
 - The app is ad-hoc signed, so macOS asks for folder access again after every new build.
 
 ## Uninstall
 
-Click Disconnect next to your terminals and turn off open at login on the Setup page, quit Fandeck from the menu bar, then run:
+Click Disconnect next to your apps and turn off open at login on the Setup page, quit Fandeck from the menu bar, then run:
 
 ```sh
 rm -rf /Applications/Fandeck.app ~/Library/Application\ Support/Fandeck
 defaults delete com.vyke.fandeck
 ```
 
-If you already removed the app, delete the two Fandeck lines from `kitty.conf` or the Ghostty config by hand. The accent color stays as it was last set. You can pick another one in System Settings › Appearance.
+If you already removed the app, delete the two Fandeck lines from `kitty.conf` or the Ghostty config by hand, set another `color_theme` in `btop.conf`, and delete the Fandeck lines from the Neovim config. The accent color stays as it was last set. You can pick another one in System Settings › Appearance.
 
 ## License
 
