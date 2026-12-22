@@ -24,6 +24,13 @@ enum Shuffle {
         guard history.last?.standardizedFileURL != url.standardizedFileURL else { return history }
         return Array((history + [url]).suffix(historyLimit))
     }
+
+    /// Everything before the current (last) entry, newest first, each image once and never the current one
+    static func recent(_ history: [URL]) -> [URL] {
+        guard let current = history.last else { return [] }
+        var seen: Set<String> = [current.standardizedFileURL.path]
+        return history.reversed().filter { seen.insert($0.standardizedFileURL.path).inserted }
+    }
 }
 
 extension AppModel {
@@ -36,7 +43,7 @@ extension AppModel {
 
     /// Earlier wallpapers that still exist, newest first, without the current one
     var recent: [URL] {
-        history.dropLast().reversed().filter { FileManager.default.fileExists(atPath: $0.path) }
+        Shuffle.recent(history).filter { FileManager.default.fileExists(atPath: $0.path) }
     }
 
     func goBack() {
