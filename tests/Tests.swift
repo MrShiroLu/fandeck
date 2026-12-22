@@ -137,6 +137,16 @@ struct Tests {
               "a config with a final newline gets one blank line")
         check(SetupModel.adding("include x", to: "opacity 0.9\n", atTop: true).hasSuffix("\n\nopacity 0.9\n"),
               "kitty's line goes on top, above the user's settings")
+
+        let kitty = "include ~/.cache/wal/colors-kitty.conf", ghostty = "config-file = ?/Users/x/.cache/wal/ghostty.conf"
+        for old in ["", "opacity 0.9\n", "a 1\n\nb 2\n"] {
+            check(SetupModel.removing(SetupModel.kittyMarker, from: SetupModel.adding(kitty, to: old, atTop: true)) == old
+                  && SetupModel.removing(SetupModel.ghosttyMarker, from: SetupModel.adding(ghostty, to: old, atTop: false)) == old,
+                  "disconnecting undoes connecting (\(old.count) characters)")
+        }
+        check(SetupModel.removing(SetupModel.kittyMarker, from: "a 1\n\(kitty)\nb 2\n") == "a 1\nb 2\n", "a line added by hand is removed too")
+        check(SetupModel.links(kitty, to: SetupModel.kittyMarker) && !SetupModel.links("# \(kitty)", to: SetupModel.kittyMarker), "a commented out line doesn't connect")
+        check(SetupModel.removing(SetupModel.kittyMarker, from: "a 1\n# \(kitty)\n\nb 2") == "a 1\n# \(kitty)\n\nb 2", "a config without the line stays as it is")
     }
 
     static func palette() {
