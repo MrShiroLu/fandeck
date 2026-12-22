@@ -6,6 +6,7 @@ import fcntl
 import json
 import os
 import plistlib
+import re
 import shutil
 import subprocess
 import sys
@@ -102,11 +103,25 @@ def is_bright(image):
         return False
 
 
+def handles_sigusr2(executable):
+    """Ghostty reloads on SIGUSR2 since 1.2; older versions don't handle the signal, so it would quit them.
+    Development builds have no version number and count as new."""
+    try:
+        info = plistlib.loads((Path(executable).parent.parent / "Info.plist").read_bytes())
+    except (OSError, ValueError, plistlib.InvalidFileException):
+        return False
+    version = re.match(r"(\d+)\.(\d+)", str(info.get("CFBundleShortVersionString", "")))
+    return version is None or (int(version[1]), int(version[2])) >= (1, 2)
+
+
 def reload_terminals():
     # On SIGUSR1 kitty reloads kitty.conf, including the wal colors it includes
     subprocess.run(["pkill", "-USR1", "-x", "kitty"])
     # Ghostty reloads its config, and the wal colors file it loads, on SIGUSR2
-    subprocess.run(["pkill", "-USR2", "-ix", "ghostty"])
+    for pid in subprocess.run(["pgrep", "-ix", "ghostty"], capture_output=True, text=True).stdout.split():
+        path = subprocess.run(["ps", "-o", "comm=", "-p", pid], capture_output=True, text=True).stdout.strip()
+        if path and handles_sigusr2(path):
+            subprocess.run(["kill", "-USR2", pid], capture_output=True)
 
 
 def main():
