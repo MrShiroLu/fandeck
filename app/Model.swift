@@ -223,17 +223,24 @@ final class AppModel: ObservableObject {
     func apply(_ source: URL) {
         guard !busy else { return }
         busy = true
+        Task { try? await change(to: source) }
+    }
+
+    /// Set `busy` before calling this. Errors also end up in `status`.
+    func change(to source: URL) async throws -> URL {
         status = "Applying…"
-        Task {
-            do {
-                let url = try importIfNeeded(source)
-                status = try await Engine.run(url, setWallpaper: true)
-                restorePinsAfterRestart()
-            } catch {
-                status = "Error: \(error.localizedDescription)"
-            }
+        defer {
             reload()
             busy = false
+        }
+        do {
+            let url = try importIfNeeded(source)
+            status = try await Engine.run(url, setWallpaper: true)
+            restorePinsAfterRestart()
+            return url
+        } catch {
+            status = "Error: \(error.localizedDescription)"
+            throw error
         }
     }
 
