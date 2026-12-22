@@ -263,7 +263,7 @@ struct CollageView: View {
                 let url = try await Task.detached { try Collage.write(urls, spec: spec, size: size, to: dir) }.value
                 message = "Saved to \(url.tildePath)"
                 model.scan()
-                if apply { model.apply(url) }
+                if apply { model.choose(url) }
             } catch {
                 message = "Error: \(error.localizedDescription)"
             }

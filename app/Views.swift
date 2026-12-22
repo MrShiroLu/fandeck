@@ -161,7 +161,7 @@ struct ContentView: View {
         .dropDestination(for: URL.self) { urls, _ in
             guard let url = urls.first(where: \.isImage) else { return false }
             model.tab = .gallery
-            model.apply(url)
+            model.choose(url)
             return true
         } isTargeted: { dropTargeted = $0 }
         .animation(.easeInOut(duration: 0.4), value: model.palette?.hexes)
@@ -234,7 +234,7 @@ struct GalleryView: View {
             gallery(visible)
         }
         .fileImporter(isPresented: $picking, allowedContentTypes: [.image]) { result in
-            if case .success(let url) = result { model.apply(url) }
+            if case .success(let url) = result { model.choose(url) }
         }
     }
 
@@ -268,6 +268,7 @@ struct GalleryView: View {
                     PreviousMenu()
                 }
                 .disabled(model.busy)
+                DisplayPicker().disabled(model.busy)
                 Text(model.status.isEmpty ? "Drop an image anywhere on this window to use it." : model.status)
                     .font(.caption).opacity(0.5).lineLimit(3)
             }
@@ -281,7 +282,7 @@ struct GalleryView: View {
                 ForEach(urls, id: \.self) { url in
                     GalleryCell(url: url)
                     .contextMenu {
-                        Button("Apply") { model.apply(url) }
+                        Button("Apply") { model.choose(url) }
                         Button(model.isFavorite(url) ? "Remove from Favorites" : "Add to Favorites") { model.toggleFavorite(url) }
                         Button("Show in Finder") { NSWorkspace.shared.activateFileViewerSelecting([url]) }
                         Divider()
@@ -302,7 +303,7 @@ struct GalleryCell: View {
     var body: some View {
         let selected = url.standardizedFileURL == model.current?.standardizedFileURL
         let favorite = model.isFavorite(url)
-        Button { model.apply(url) } label: {
+        Button { model.choose(url) } label: {
             Thumbnail(url: url)
                 .frame(height: 96)
                 .clipShape(RoundedRectangle(cornerRadius: 6))

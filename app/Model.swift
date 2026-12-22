@@ -58,6 +58,14 @@ final class AppModel: ObservableObject {
     /// Paths of the starred images
     @Published var favorites: Set<String> { didSet { UserDefaults.standard.set(favorites.sorted(), forKey: "favorites") } }
     @Published var gallerySort: GallerySort { didSet { UserDefaults.standard.set(gallerySort.rawValue, forKey: "gallerySort") } }
+    /// Connected displays, the main one first
+    @Published var displays = AppModel.connectedDisplays()
+    /// The display the gallery applies to, nil for all of them
+    @Published var targetDisplay: String?
+    /// Images that extra displays hold on to, by display
+    @Published var pins: [String: String] { didSet { UserDefaults.standard.set(pins, forKey: "displayWallpapers") } }
+    /// Until then a pinned display may briefly show another image because of our own changes
+    var pinsSettle = Date.distantPast
     @Published var shuffleMinutes: Int { didSet { UserDefaults.standard.set(shuffleMinutes, forKey: "shuffleMinutes") } }
     @Published var shuffleShortcut: Shortcut? {
         didSet {
@@ -108,6 +116,7 @@ final class AppModel: ObservableObject {
         shuffleFavorites = UserDefaults.standard.bool(forKey: "shuffleFavorites")
         favorites = Set(UserDefaults.standard.stringArray(forKey: "favorites") ?? [])
         gallerySort = UserDefaults.standard.string(forKey: "gallerySort").flatMap(GallerySort.init) ?? .newest
+        pins = UserDefaults.standard.dictionary(forKey: "displayWallpapers") as? [String: String] ?? [:]
         let changed = UserDefaults.standard.double(forKey: "lastWallpaperChange")
         lastChange = changed > 0 ? Date(timeIntervalSince1970: changed) : Date()
         shuffleShortcut = Shortcut.load("shuffleShortcut", default: .shuffle)
@@ -118,11 +127,13 @@ final class AppModel: ObservableObject {
         watchFolders()
         startTimer()
         registerShortcuts()
+        watchDisplays()
+        restorePins()
         if savedSchedule == nil { status = "The schedule file could not be read. It was kept in \(supportDir.tildePath)." }
     }
 
     func reload() {
-        if let screen = NSScreen.main { current = NSWorkspace.shared.desktopImageURL(for: screen) }
+        if let screen = NSScreen.screens.first { current = NSWorkspace.shared.desktopImageURL(for: screen) }
         if let current { remember(current) }
         palette = Palette.load()
         scan()
@@ -188,6 +199,7 @@ final class AppModel: ObservableObject {
                 // fandeck.py --set sets the wallpaper: NSWorkspace only changes the active Space
                 let output = try await Tools.runScript(["--force", "--set", url.path])
                 status = output.isEmpty ? "Done" : output
+                restorePinsAfterRestart()
             } catch {
                 status = "Error: \(error.localizedDescription)"
             }
@@ -242,6 +254,7 @@ final class AppModel: ObservableObject {
     private func syncFromSystem() {
         guard followSystem, !busy else { return }
         Task {
+            adoptPins()
             // If we made the change ourselves, the script sees the cached path and exits early
             _ = try? await Tools.runScript([])
             reload()
